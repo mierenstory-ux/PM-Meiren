@@ -1,0 +1,2883 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <title>Kendali PM — Sistem PM &amp; Run Sheet Lapangan</title>
+  <style>
+    /* ==========================================================================
+       1. VARIABEL TEMA & RESET (OFFLINE-FIRST, SYSTEM FONT STACK)
+       ========================================================================== */
+    :root {
+      --bg-app: #f4f6f9;
+      --bg-surface: #ffffff;
+      --bg-subtle: #eef2f6;
+      --bg-hover: #e5eaf0;
+      --border: #dce2ea;
+      --border-strong: #c2cbd6;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-faint: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --success: #16a34a;
+      --success-soft: #f0fdf4;
+      --warning: #d97706;
+      --warning-bg: #fffbeb;
+      --warning-border: #fde68a;
+      --warning-text: #92400e;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.14);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --sidebar-w: 248px;
+      --topbar-h: 62px;
+      --bottomnav-h: 64px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    [data-theme="dark"] {
+      --bg-app: #0b1120;
+      --bg-surface: #131c31;
+      --bg-subtle: #1e293b;
+      --bg-hover: #283548;
+      --border: #263449;
+      --border-strong: #3b4c66;
+      --text-main: #f1f5f9;
+      --text-muted: #cbd5e1;
+      --text-faint: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #60a5fa;
+      --primary-soft: rgba(59, 130, 246, 0.16);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.15);
+      --success: #22c55e;
+      --success-soft: rgba(34, 197, 94, 0.15);
+      --warning: #f59e0b;
+      --warning-bg: rgba(245, 158, 11, 0.14);
+      --warning-border: rgba(245, 158, 11, 0.35);
+      --warning-text: #fcd34d;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.35);
+      --shadow-lg: 0 14px 32px rgba(0, 0, 0, 0.5);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      font-family: var(--font-sans);
+      background: var(--bg-app);
+      color: var(--text-main);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    a { color: var(--primary); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
+    button { cursor: pointer; border: none; background: transparent; }
+
+    /* ==========================================================================
+       2. TATA LETAK UTAMA (SIDEBAR DESKTOP + BOTTOM NAV PONSEL)
+       ========================================================================== */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Sidebar Desktop */
+    .sidebar {
+      width: var(--sidebar-w);
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border);
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      display: flex;
+      flex-direction: column;
+      z-index: 40;
+      padding: 18px 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 8px 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .brand-icon {
+      width: 36px; height: 36px;
+      border-radius: 10px;
+      background: var(--primary);
+      color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .brand-title { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+    .brand-sub { font-size: 11px; color: var(--text-faint); }
+
+    .nav-list { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .nav-btn {
+      display: flex; align-items: center; gap: 11px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      color: var(--text-muted);
+      font-weight: 500;
+      text-align: left;
+      transition: background 0.15s, color 0.15s;
+      position: relative;
+    }
+    .nav-btn:hover { background: var(--bg-subtle); color: var(--text-main); }
+    .nav-btn.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+    .nav-badge {
+      margin-left: auto;
+      background: var(--warning);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 99px;
+    }
+
+    .sidebar-footer {
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* Main Area */
+    .main-wrap {
+      flex: 1;
+      margin-left: var(--sidebar-w);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    /* Topbar */
+    .topbar {
+      height: var(--topbar-h);
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 22px;
+    }
+    .mobile-brand { display: none; font-weight: 700; font-size: 15px; white-space: nowrap; }
+
+    .search-box {
+      position: relative;
+      flex: 1;
+      max-width: 440px;
+    }
+    .search-box input {
+      width: 100%;
+      padding: 9px 12px 9px 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      outline: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .search-box input:focus { border-color: var(--primary); background: var(--bg-surface); }
+    .search-icon {
+      position: absolute;
+      left: 11px; top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-faint);
+      pointer-events: none;
+    }
+    .search-results {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0; right: 0;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      max-height: 360px;
+      overflow-y: auto;
+      z-index: 60;
+      display: none;
+    }
+    .search-results.open { display: block; }
+    .search-item {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .search-item:last-child { border-bottom: none; }
+    .search-item:hover { background: var(--bg-subtle); }
+    .search-item-type { font-size: 11px; font-weight: 600; color: var(--primary); text-transform: uppercase; }
+    .search-item-title { font-weight: 600; font-size: 13px; }
+    .search-item-meta { font-size: 12px; color: var(--text-faint); }
+
+    .topbar-actions {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Content Container */
+    .content {
+      padding: 22px;
+      max-width: 1260px;
+      width: 100%;
+      margin: 0 auto;
+      flex: 1;
+    }
+
+    /* Bottom Nav Mobile */
+    .bottom-nav {
+      display: none;
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: var(--bottomnav-h);
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border);
+      z-index: 45;
+      padding: 4px 6px;
+      justify-content: space-around;
+      align-items: center;
+    }
+    .bottom-nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-faint);
+      padding: 6px 8px;
+      border-radius: 10px;
+      min-width: 58px;
+      position: relative;
+    }
+    .bottom-nav-btn.active { color: var(--primary); font-weight: 700; background: var(--primary-soft); }
+    .bottom-nav-badge {
+      position: absolute;
+      top: 2px; right: 8px;
+      background: var(--warning);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 0 5px;
+      border-radius: 99px;
+      line-height: 16px;
+    }
+
+    @media (max-width: 768px) {
+      .sidebar { display: none; }
+      .main-wrap { margin-left: 0; padding-bottom: calc(var(--bottomnav-h) + 12px); }
+      .bottom-nav { display: flex; }
+      .mobile-brand { display: block; }
+      .topbar { padding: 0 12px; gap: 8px; }
+      .content { padding: 14px 12px; }
+      .hide-mobile { display: none !important; }
+    }
+
+    /* ==========================================================================
+       3. KOMPONEN UI (TOMBOL, KARTU, BADGE, ALERT, FORM, MODAL)
+       ========================================================================== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+      font-size: 13px;
+      transition: all 0.15s;
+      white-space: nowrap;
+      min-height: 36px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: var(--bg-subtle); color: var(--text-main); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: var(--bg-hover); }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); border: 1px solid rgba(220,38,38,0.2); }
+    .btn-danger:hover { background: var(--danger); color: #fff; }
+    .btn-ghost { color: var(--text-muted); padding: 6px 10px; }
+    .btn-ghost:hover { background: var(--bg-subtle); color: var(--text-main); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; min-height: 30px; }
+    .btn-icon { width: 36px; height: 36px; padding: 0; border-radius: var(--radius-sm); background: var(--bg-subtle); border: 1px solid var(--border); color: var(--text-muted); }
+    .btn-icon:hover { background: var(--bg-hover); color: var(--text-main); }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .card-title { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+
+    .page-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .page-title { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+    .page-sub { font-size: 13px; color: var(--text-faint); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-neutral { background: var(--bg-subtle); color: var(--text-muted); }
+    .badge-warning { background: var(--warning-bg); color: var(--warning-text); border: 1px solid var(--warning-border); }
+    .badge-success { background: var(--success-soft); color: var(--success); }
+    .badge-danger { background: var(--danger-soft); color: var(--danger); }
+    .badge-primary { background: var(--primary-soft); color: var(--primary); }
+
+    .alert-warning {
+      background: var(--warning-bg);
+      border: 1px solid var(--warning-border);
+      color: var(--warning-text);
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .active-event-banner {
+      background: linear-gradient(135deg, #1d4ed8, #2563eb);
+      color: #fff;
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      box-shadow: var(--shadow-md);
+    }
+    .active-event-banner .btn-banner {
+      background: #fff;
+      color: #1d4ed8;
+      font-weight: 700;
+      padding: 9px 16px;
+      border-radius: var(--radius-sm);
+    }
+    .active-event-banner .btn-banner:hover { background: #eff6ff; }
+
+    /* Grid Helpers */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 900px) { .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 768px) { .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; } }
+
+    /* Segmented Tabs */
+    .seg-tabs {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      padding: 4px;
+      border-radius: 10px;
+      gap: 4px;
+      border: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .seg-tab {
+      padding: 6px 14px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .seg-tab.active { background: var(--bg-surface); color: var(--primary); box-shadow: var(--shadow-sm); }
+
+    /* Filter Pills */
+    .pill-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .pill {
+      padding: 5px 12px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-muted);
+    }
+    .pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* Progress Bar */
+    .progress-track {
+      height: 8px;
+      background: var(--bg-subtle);
+      border-radius: 99px;
+      overflow: hidden;
+      width: 100%;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 99px;
+      transition: width 0.25s ease;
+    }
+
+    /* Task / Item Row */
+    .item-list { display: flex; flex-direction: column; gap: 8px; }
+    .item-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 11px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      transition: border-color 0.15s;
+    }
+    .item-row:hover { border-color: var(--border-strong); }
+    .item-row.done { opacity: 0.65; }
+    .item-row.done .item-title { text-decoration: line-through; }
+
+    .chk {
+      width: 20px; height: 20px;
+      margin-top: 2px;
+      accent-color: var(--primary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .chk-lg { width: 24px; height: 24px; }
+
+    .item-body { flex: 1; min-width: 0; }
+    .item-title { font-weight: 600; font-size: 14px; word-break: break-word; }
+    .item-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 5px;
+      font-size: 12px;
+      color: var(--text-faint);
+    }
+    .item-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+
+    /* Weekly Grid */
+    .week-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 1024px) { .week-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 600px) { .week-grid { grid-template-columns: 1fr; } }
+
+    .day-col {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      min-height: 160px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .day-col.today { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+    .day-col-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 6px; border-bottom: 1px solid var(--border);
+      font-weight: 700; font-size: 12px;
+    }
+
+    /* Monthly Calendar */
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .cal-dow {
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-faint);
+      padding: 6px 0;
+    }
+    .cal-cell {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      min-height: 96px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      cursor: pointer;
+    }
+    .cal-cell:hover { border-color: var(--primary); }
+    .cal-cell.other-month { opacity: 0.42; background: var(--bg-subtle); }
+    .cal-cell.is-today { border-color: var(--primary); background: var(--primary-soft); }
+    .cal-date-num { font-size: 12px; font-weight: 700; }
+    .cal-event-chip {
+      font-size: 11px;
+      font-weight: 600;
+      color: #fff;
+      padding: 2px 6px;
+      border-radius: 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+    .cal-dl-dot {
+      font-size: 10px;
+      color: var(--danger);
+      background: var(--danger-soft);
+      padding: 1px 5px;
+      border-radius: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    @media (max-width: 640px) {
+      .cal-cell { min-height: 70px; padding: 4px; }
+      .cal-event-chip { font-size: 10px; padding: 2px 4px; }
+    }
+
+    /* Run Sheet Row */
+    .rs-row {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .rs-row.done { opacity: 0.62; background: var(--bg-subtle); }
+    .rs-main { display: flex; align-items: flex-start; gap: 12px; }
+    .rs-time {
+      font-weight: 800;
+      font-size: 15px;
+      color: var(--primary);
+      min-width: 58px;
+      padding-top: 2px;
+    }
+    .rs-planb {
+      background: var(--warning-bg);
+      border: 1px solid var(--warning-border);
+      color: var(--warning-text);
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      display: none;
+    }
+    .rs-planb.open { display: block; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+    }
+    .modal-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-title { font-size: 16px; font-weight: 700; }
+    .modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+    .modal-foot {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    .form-label { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    .form-control {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-main);
+      outline: none;
+    }
+    .form-control:focus { border-color: var(--primary); }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 520px) { .form-row { grid-template-columns: 1fr; } }
+
+    details.advanced-panel {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      background: var(--bg-subtle);
+    }
+    details.advanced-panel summary {
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      color: var(--primary);
+    }
+    .advanced-body { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 80px;
+      right: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: var(--shadow-lg);
+      z-index: 200;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--text-faint);
+      font-size: 13px;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-md);
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- SIDEBAR DESKTOP -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg>
+        </div>
+        <div>
+          <div class="brand-title">Kendali PM</div>
+          <div class="brand-sub">Sistem PM &amp; Run Sheet</div>
+        </div>
+      </div>
+
+      <nav class="nav-list" id="desktopNav"></nav>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-secondary" onclick="openDataModal()" style="width:100%;justify-content:flex-start;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Data &amp; Cadangan
+        </button>
+        <button class="btn btn-ghost" onclick="toggleTheme()" id="sidebarThemeBtn" style="width:100%;justify-content:flex-start;">
+          Mode Gelap
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN WRAPPER -->
+    <div class="main-wrap">
+      <!-- TOPBAR -->
+      <header class="topbar">
+        <div class="mobile-brand">Kendali PM</div>
+        <div class="search-box">
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="globalSearchInput" placeholder="Cari acara, tugas, PIC, tag, logistik..." autocomplete="off">
+          <div class="search-results" id="globalSearchResults"></div>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-primary btn-sm" onclick="openTaskModal()">+ Tugas</button>
+          <button class="btn btn-secondary btn-sm" onclick="openEventModal()">+ Acara</button>
+          <button class="btn-icon" onclick="toggleTheme()" title="Ganti Mode Terang/Gelap" id="topThemeBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+          <button class="btn-icon" onclick="openDataModal()" title="Data &amp; Cadangan">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- KONTEN UTAMA -->
+      <main class="content" id="appContent"></main>
+    </div>
+
+    <!-- BOTTOM NAV PONSEL -->
+    <nav class="bottom-nav" id="mobileNav"></nav>
+  </div>
+
+  <!-- MODAL CONTAINER -->
+  <div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
+    <div class="modal" id="modalBox"></div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast" id="toastEl"></div>
+
+  <script>
+    /* ==========================================================================
+       1. KONSTANTA & UTILITAS TANGGAL LOKAL (BEBAS BUG ZONA WAKTU UTC)
+       ========================================================================== */
+    const STORAGE_KEY = 'kendali_pm_v1';
+    const DEFAULT_LOGISTICS_STATUSES = ['Belum', 'Proses', 'Siap', 'Selesai', 'Dikembalikan'];
+    const TASK_STATUSES = ['Antrean', 'Dikerjakan', 'Menunggu Pihak Lain', 'Selesai'];
+    const LOGISTICS_CATEGORIES = ['Alat/Inventaris', 'Konsumsi', 'Tempat/Vendor', 'File/Tautan', 'Lainnya'];
+    const HARI_ID = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    const HARI_FULL = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const BULAN_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const BULAN_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+    function uid(prefix = 'id') {
+      return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    }
+
+    function toLocalYMD(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function todayYMD() { return toLocalYMD(new Date()); }
+
+    function parseLocalYMD(ymd) {
+      if (!ymd) return new Date();
+      const [y, m, d] = ymd.split('-').map(Number);
+      return new Date(y, (m || 1) - 1, d || 1);
+    }
+
+    function addDays(ymd, days) {
+      const d = parseLocalYMD(ymd);
+      d.setDate(d.getDate() + days);
+      return toLocalYMD(d);
+    }
+
+    function diffDays(ymdA, ymdB) {
+      const a = parseLocalYMD(ymdA);
+      const b = parseLocalYMD(ymdB);
+      return Math.round((b - a) / 86400000);
+    }
+
+    function getMonday(ymd) {
+      const d = parseLocalYMD(ymd);
+      const day = d.getDay();
+      const diff = (day === 0 ? -6 : 1 - day);
+      d.setDate(d.getDate() + diff);
+      return toLocalYMD(d);
+    }
+
+    function formatIndoDate(ymd, withDay = false) {
+      if (!ymd) return '-';
+      const d = parseLocalYMD(ymd);
+      const str = `${d.getDate()} ${BULAN_SHORT[d.getMonth()]} ${d.getFullYear()}`;
+      return withDay ? `${HARI_FULL[d.getDay()]}, ${str}` : str;
+    }
+
+    function formatShortDate(ymd) {
+      if (!ymd) return '-';
+      const d = parseLocalYMD(ymd);
+      return `${d.getDate()} ${BULAN_SHORT[d.getMonth()]}`;
+    }
+
+    function getEventDaysCount(ev) {
+      const end = ev.endDate || ev.startDate;
+      return Math.max(1, diffDays(ev.startDate, end) + 1);
+    }
+
+    function isDateInRange(ymd, start, end) {
+      const e = end || start;
+      return ymd >= start && ymd <= e;
+    }
+
+    function esc(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toastEl');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    function copyToClipboard(text, label = 'Teks') {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(`${label} disalin ke clipboard`)).catch(() => fallbackCopy(text, label));
+      } else {
+        fallbackCopy(text, label);
+      }
+    }
+
+    function fallbackCopy(text, label) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(`${label} disalin ke clipboard`);
+      } catch (e) {
+        showToast('Gagal menyalin teks');
+      }
+      document.body.removeChild(ta);
+    }
+
+    /* ==========================================================================
+       2. STATE APLIKASI & DATA CONTOH AWAL (DINAMIS TERHADAP HARI INI)
+       ========================================================================== */
+    const UI = {
+      view: 'today', // today | horizon | projects | followup | runsheet | event-detail
+      prevView: 'projects',
+      selectedDate: todayYMD(),
+      horizonMode: 'weekly', // weekly | monthly | yearly
+      weekAnchor: getMonday(todayYMD()),
+      calYear: new Date().getFullYear(),
+      calMonth: new Date().getMonth(),
+      yearViewYear: new Date().getFullYear(),
+      projectModuleFilter: 'all',
+      activeEventId: null,
+      eventTab: 'tasks', // tasks | logistics | runsheet | contacts
+      logisticsFilter: 'all', // all | open | done
+      runsheetEventId: null,
+      runsheetDay: 1
+    };
+
+    function createDefaultModules() {
+      return [
+        { id: 'mod_eo', name: 'Acara & Logistik', code: 'EO', color: '#2563EB' },
+        { id: 'mod_dsn', name: 'Desain & Copy', code: 'DSN', color: '#9333EA' },
+        { id: 'mod_pub', name: 'Penerbitan & Legalitas', code: 'PUB', color: '#0D9488' },
+        { id: 'mod_dam', name: 'Arsip & DAM', code: 'DAM', color: '#D97706' },
+        { id: 'mod_inv', name: 'Sekretariat & Inventaris', code: 'INV', color: '#475569' }
+      ];
+    }
+
+    function buildSampleData() {
+      const t = todayYMD();
+      const ev1Start = addDays(t, 10);
+      const ev1End = addDays(t, 14);
+      const ev2Date = addDays(t, 2);
+      const ev3Date = addDays(t, 45);
+
+      const ev1Id = 'ev_retret_sample';
+      const ev2Id = 'ev_loka_sample';
+      const ev3Id = 'ev_tur_sample';
+
+      return {
+        theme: 'light',
+        modules: createDefaultModules(),
+        customLogisticsStatuses: ['Pinjam Lt. 3', 'Dibawa PIC A'],
+        events: [
+          {
+            id: ev1Id,
+            title: 'Retret & Peringatan Tahunan',
+            moduleId: 'mod_eo',
+            startDate: ev1Start,
+            endDate: ev1End,
+            location: 'Aula Utama Lt. 1 & Ruang Serbaguna',
+            participants: '120 peserta',
+            notes: 'Rangkaian acara 5 hari penuh. Pastikan arus parkir dan konsumsi terkoordinasi sejak H-3.',
+            logistics: [
+              { id: uid('log'), name: 'Proyektor Utama & Kabel HDMI 15m', category: 'Alat/Inventaris', dayScope: 'Semua Hari', qty: '2 set', pic: 'Budi', url: '', status: 'Pinjam Lt. 3', done: false },
+              { id: uid('log'), name: 'Paket Konsumsi Peserta (Makan Siang & Snack)', category: 'Konsumsi', dayScope: 'Semua Hari', qty: '120 pax/hari', pic: 'Sinta', url: '', status: 'Siap', done: true },
+              { id: uid('log'), name: 'Mikrofon Wireless & Baterai Cadangan', category: 'Alat/Inventaris', dayScope: 'Hari 1', qty: '4 unit', pic: 'Raka', url: '', status: 'Dikembalikan', done: true },
+              { id: uid('log'), name: 'Folder Desain Spanduk & Materi Layar', category: 'File/Tautan', dayScope: 'Semua Hari', qty: '1 folder', pic: 'Nadia', url: 'https://drive.google.com', status: 'Proses', done: false }
+            ],
+            runsheet: {
+              1: [
+                { id: uid('rs'), time: '07:00', activity: 'Buka ruangan, cek audio, proyektor, & OBS streaming', posPic: 'Teknis / Raka', planB: 'Jika OBS putus, rekam lokal dulu di laptop cadangan dan gunakan hotspot HP.', contact: '0812-3456-7890', done: false },
+                { id: uid('rs'), time: '08:00', activity: 'Registrasi peserta & pembagian nametag di lobi', posPic: 'Registrasi / Sinta', planB: 'Jika antrean panjang >20 orang, buka meja registrasi kedua di sisi kanan.', contact: '0813-9876-5432', done: false },
+                { id: uid('rs'), time: '09:00', activity: 'Sesi Pembukaan & Pengarahan Retret', posPic: 'Panggung / MC', planB: 'Jika pembicara terlambat >10 menit, isi dengan pengumuman tata tertib & video profil.', contact: '0811-2233-4455', done: false }
+              ],
+              2: [
+                { id: uid('rs'), time: '07:30', activity: 'Pengecekan ulang konsumsi pagi & air minum ruang utama', posPic: 'Konsumsi / Sinta', planB: 'Siapkan stok galon cadangan di pantry lantai 1.', contact: '0813-9876-5432', done: false },
+                { id: uid('rs'), time: '08:30', activity: 'Sesi Inti Hari 2 & Diskusi Kelompok', posPic: 'Acara / Andi', planB: 'Jika ruangan panas, aktifkan kipas blower cadangan dari gudang Lt. 2.', contact: '0815-6677-8899', done: false }
+              ]
+            },
+            contacts: [
+              { id: uid('ct'), name: 'Raka Pratama', role: 'PIC Teknis & OBS', phone: '0812-3456-7890', notes: 'Bawa kabel cadangan' },
+              { id: uid('ct'), name: 'Sinta Dewi', role: 'PIC Konsumsi & Registrasi', phone: '0813-9876-5432', notes: 'Koordinasi katering' }
+            ],
+            links: [
+              { id: uid('lnk'), title: 'Master Rundown & Pembagian Pos (Sheets)', url: 'https://docs.google.com/spreadsheets' },
+              { id: uid('lnk'), title: 'Folder Aset Desain & Poster (Canva)', url: 'https://www.canva.com' }
+            ],
+            createdAt: t
+          },
+          {
+            id: ev2Id,
+            title: 'Lokakarya Relawan & Gladi Teknis',
+            moduleId: 'mod_eo',
+            startDate: ev2Date,
+            endDate: ev2Date,
+            location: 'Ruang Rapat Lt. 2',
+            participants: '35 relawan',
+            notes: 'Briefing pembagian pos untuk persiapan acara pekan depan.',
+            logistics: [
+              { id: uid('log'), name: 'Snack Box Briefing Relawan', category: 'Konsumsi', dayScope: 'Semua Hari', qty: '40 box', pic: 'Sinta', url: '', status: 'Siap', done: true }
+            ],
+            runsheet: {
+              1: [
+                { id: uid('rs'), time: '09:00', activity: 'Briefing alur kedatangan & parkir', posPic: 'Koordinator / Andi', planB: 'Bagikan peta parkir versi PDF ke grup WA jika proyektor bermasalah.', contact: '0815-6677-8899', done: false },
+                { id: uid('rs'), time: '10:30', activity: 'Simulasi perpindahan layar & audio', posPic: 'Teknis / Raka', planB: 'Gunakan speaker portabel bila mixer utama belum siap.', contact: '0812-3456-7890', done: false }
+              ]
+            },
+            contacts: [],
+            links: [],
+            createdAt: t
+          },
+          {
+            id: ev3Id,
+            title: 'Tur Budaya & Kegiatan Sosial',
+            moduleId: 'mod_eo',
+            startDate: ev3Date,
+            endDate: ev3Date,
+            location: 'Kawasan Kota Tua & Museum',
+            participants: '60 peserta',
+            notes: 'Koordinasi transportasi bus dan izin kunjungan lokasi.',
+            logistics: [],
+            runsheet: {},
+            contacts: [],
+            links: [],
+            createdAt: t
+          }
+        ],
+        tasks: [
+          // Jadwal Berjam Hari Ini
+          { id: uid('tsk'), title: 'Rapat Koordinasi Panitia Inti Retret', moduleId: 'mod_eo', type: 'schedule', targetDate: t, startTime: '10:00', endTime: '11:30', hardDeadline: '', status: 'Antrean', waitingSince: '', pic: 'Tim Inti', tag: 'Koordinasi', url: '', eventId: ev1Id, phase: 'Pra-Acara', isPriority: true, notes: 'Finalisasi jumlah peserta & konsumsi.', createdAt: t },
+          { id: uid('tsk'), title: 'Pengecekan Perangkat Proyektor & Audio Lt. 1', moduleId: 'mod_inv', type: 'schedule', targetDate: t, startTime: '14:00', endTime: '15:00', hardDeadline: '', status: 'Antrean', waitingSince: '', pic: 'Raka', tag: 'Lantai 1', url: '', eventId: ev1Id, phase: 'Pra-Acara', isPriority: false, notes: '', createdAt: t },
+          // Prioritas Hari Ini & Tugas Mandiri Lintas Modul
+          { id: uid('tsk'), title: 'Finalisasi File Spanduk Luar Ruang 4x1m', moduleId: 'mod_dsn', type: 'task', targetDate: t, startTime: '', endTime: '', hardDeadline: addDays(t, 2), status: 'Dikerjakan', waitingSince: '', pic: 'Nadia', tag: 'CMYK', url: 'https://www.canva.com', eventId: ev1Id, phase: 'Pra-Acara', isPriority: true, notes: 'Pastikan resolusi 300dpi siap kirim percetakan.', createdAt: t },
+          { id: uid('tsk'), title: 'Verifikasi Berkas Pengajuan ISBN Buku Glosarium', moduleId: 'mod_pub', type: 'task', targetDate: t, startTime: '', endTime: '', hardDeadline: addDays(t, 5), status: 'Menunggu Pihak Lain', waitingSince: addDays(t, -4), pic: 'Admin Perpusnas', tag: 'ISBN', url: '', eventId: '', phase: '', isPriority: true, notes: 'Menunggu persetujuan surat pernyataan & KDT.', createdAt: addDays(t, -4) },
+          { id: uid('tsk'), title: 'Rapikan Transkrip & Kode Klasifikasi Rekaman Sesi', moduleId: 'mod_dam', type: 'task', targetDate: t, startTime: '', endTime: '', hardDeadline: '', status: 'Antrean', waitingSince: '', pic: 'Saya', tag: 'Transkrip', url: '', eventId: '', phase: '', isPriority: true, notes: 'Pindahkan dari folder Mentah ke Terarsip.', createdAt: t },
+          { id: uid('tsk'), title: 'Pendataan Ulang Stok Perlengkapan Gudang', moduleId: 'mod_inv', type: 'task', targetDate: addDays(t, 1), startTime: '', endTime: '', hardDeadline: addDays(t, 3), status: 'Antrean', waitingSince: '', pic: 'Budi', tag: 'Lantai 3', url: '', eventId: '', phase: '', isPriority: false, notes: 'Cek kabel roll dan nametag holder.', createdAt: t },
+          // Tugas Acara Retret (Pra-Acara & Pasca-Acara)
+          { id: uid('tsk'), title: 'Konfirmasi Final Jumlah Konsumsi ke Katering', moduleId: 'mod_eo', type: 'task', targetDate: addDays(ev1Start, -3), startTime: '', endTime: '', hardDeadline: addDays(ev1Start, -2), status: 'Antrean', waitingSince: '', pic: 'Sinta', tag: 'Konsumsi', url: '', eventId: ev1Id, phase: 'Pra-Acara', isPriority: false, notes: '', createdAt: t },
+          { id: uid('tsk'), title: 'Pengembalian Inventaris & Arsip Dokumentasi Retret', moduleId: 'mod_dam', type: 'task', targetDate: addDays(ev1End, 2), startTime: '', endTime: '', hardDeadline: addDays(ev1End, 4), status: 'Antrean', waitingSince: '', pic: 'Saya', tag: 'Arsip', url: '', eventId: ev1Id, phase: 'Pasca-Acara', isPriority: false, notes: 'Cek seluruh barang pinjaman kembali ke ruang asal.', createdAt: t }
+        ]
+      };
+    }
+
+    let DB = loadDB();
+
+    function loadDB() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const sample = buildSampleData();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(sample));
+          return sample;
+        }
+        const parsed = JSON.parse(raw);
+        if (!parsed.modules || !parsed.modules.length) parsed.modules = createDefaultModules();
+        if (!parsed.customLogisticsStatuses) parsed.customLogisticsStatuses = [];
+        if (!parsed.events) parsed.events = [];
+        if (!parsed.tasks) parsed.tasks = [];
+        return parsed;
+      } catch (e) {
+        return buildSampleData();
+      }
+    }
+
+    function saveDB() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(DB));
+      } catch (e) {
+        showToast('Penyimpanan penuh atau tidak tersedia');
+      }
+    }
+
+    /* ==========================================================================
+       3. HELPER DATA (MODUL, PROGRES ACARA, STATUS)
+       ========================================================================== */
+    function getModule(id) {
+      return DB.modules.find(m => m.id === id) || { id: 'umum', name: 'Umum', code: 'UMM', color: '#64748b' };
+    }
+
+    function moduleBadge(modId) {
+      const m = getModule(modId);
+      return `<span class="badge" style="background:${m.color}1a;color:${m.color};border:1px solid ${m.color}40;"><span class="dot" style="background:${m.color}"></span>${esc(m.code)}</span>`;
+    }
+
+    function getEventCountdown(ev) {
+      const t = todayYMD();
+      const end = ev.endDate || ev.startDate;
+      if (t >= ev.startDate && t <= end) {
+        const dayNum = diffDays(ev.startDate, t) + 1;
+        const total = getEventDaysCount(ev);
+        return { label: total > 1 ? `Berlangsung · Hari ${dayNum}/${total}` : 'Berlangsung Hari Ini', cls: 'badge-primary' };
+      }
+      if (t < ev.startDate) {
+        const d = diffDays(t, ev.startDate);
+        return { label: `H-${d}`, cls: d <= 7 ? 'badge-warning' : 'badge-neutral' };
+      }
+      return { label: 'Selesai', cls: 'badge-success' };
+    }
+
+    function getEventProgress(ev) {
+      const evTasks = DB.tasks.filter(t => t.eventId === ev.id);
+      const logs = ev.logistics || [];
+      const total = evTasks.length + logs.length;
+      if (!total) return { done: 0, total: 0, pct: 0 };
+      const done = evTasks.filter(t => t.status === 'Selesai').length + logs.filter(l => l.done).length;
+      return { done, total, pct: Math.round((done / total) * 100) };
+    }
+
+    function getWaitingTasks() {
+      return DB.tasks
+        .filter(t => t.status === 'Menunggu Pihak Lain')
+        .sort((a, b) => (a.waitingSince || a.createdAt || '9999').localeCompare(b.waitingSince || b.createdAt || '9999'));
+    }
+
+    /* ==========================================================================
+       4. NAVIGASI & TEMA
+       ========================================================================== */
+    const NAV_ITEMS = [
+      { id: 'today', label: 'Hari Ini', icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>' },
+      { id: 'horizon', label: 'Horizon', icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>' },
+      { id: 'projects', label: 'Proyek', icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>' },
+      { id: 'followup', label: 'Tindak Lanjut', icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' },
+      { id: 'runsheet', label: 'Run Sheet', icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>' }
+    ];
+
+    function applyTheme() {
+      const th = DB.theme || 'light';
+      document.documentElement.setAttribute('data-theme', th);
+      const sb = document.getElementById('sidebarThemeBtn');
+      if (sb) sb.textContent = th === 'dark' ? 'Mode Terang' : 'Mode Gelap';
+    }
+
+    function toggleTheme() {
+      DB.theme = DB.theme === 'dark' ? 'light' : 'dark';
+      saveDB();
+      applyTheme();
+    }
+
+    function navigate(view) {
+      if (view !== 'event-detail') UI.prevView = view;
+      UI.view = view;
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    function openEventDetail(eventId, tab = 'tasks') {
+      if (UI.view !== 'event-detail') UI.prevView = UI.view;
+      UI.activeEventId = eventId;
+      UI.eventTab = tab;
+      UI.runsheetDay = 1;
+      UI.view = 'event-detail';
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    function openRunSheetFor(eventId, day = 1) {
+      UI.runsheetEventId = eventId;
+      UI.runsheetDay = day;
+      navigate('runsheet');
+    }
+
+    function renderNavs() {
+      const waitCount = getWaitingTasks().length;
+      const activeId = UI.view === 'event-detail' ? 'projects' : UI.view;
+
+      document.getElementById('desktopNav').innerHTML = NAV_ITEMS.map(item => `
+        <button class="nav-btn ${activeId === item.id ? 'active' : ''}" onclick="navigate('${item.id}')">
+          ${item.icon}
+          <span>${item.label}</span>
+          ${item.id === 'followup' && waitCount > 0 ? `<span class="nav-badge">${waitCount}</span>` : ''}
+        </button>
+      `).join('');
+
+      document.getElementById('mobileNav').innerHTML = NAV_ITEMS.map(item => `
+        <button class="bottom-nav-btn ${activeId === item.id ? 'active' : ''}" onclick="navigate('${item.id}')">
+          ${item.icon}
+          <span>${item.label === 'Tindak Lanjut' ? 'Follow-up' : item.label}</span>
+          ${item.id === 'followup' && waitCount > 0 ? `<span class="bottom-nav-badge">${waitCount}</span>` : ''}
+        </button>
+      `).join('');
+    }
+
+    function renderAll() {
+      renderNavs();
+      const container = document.getElementById('appContent');
+      switch (UI.view) {
+        case 'today': container.innerHTML = renderTodayView(); break;
+        case 'horizon': container.innerHTML = renderHorizonView(); break;
+        case 'projects': container.innerHTML = renderProjectsView(); break;
+        case 'followup': container.innerHTML = renderFollowupView(); break;
+        case 'runsheet': container.innerHTML = renderRunSheetView(); break;
+        case 'event-detail': container.innerHTML = renderEventDetailView(); break;
+      }
+    }
+
+    /* ==========================================================================
+       5. TAMPILAN 1: HARI INI
+       ========================================================================== */
+    function renderTodayView() {
+      const d = UI.selectedDate;
+      const isToday = d === todayYMD();
+      const activeEvents = DB.events.filter(ev => isDateInRange(d, ev.startDate, ev.endDate));
+      const schedules = DB.tasks
+        .filter(t => t.type === 'schedule' && t.targetDate === d)
+        .sort((a, b) => (a.startTime || '99:99').localeCompare(b.startTime || '99:99'));
+
+      const priorities = DB.tasks.filter(t => {
+        if (t.type !== 'task') return false;
+        const dueToday = t.targetDate === d || t.hardDeadline === d;
+        const overdue = t.status !== 'Selesai' && ((t.targetDate && t.targetDate < d) || (t.hardDeadline && t.hardDeadline < d));
+        return dueToday || (isToday && (overdue || (t.isPriority && t.status !== 'Selesai')));
+      }).sort((a, b) => (a.status === 'Selesai') - (b.status === 'Selesai'));
+
+      const activePrioritiesCount = priorities.filter(t => t.status !== 'Selesai').length;
+
+      let html = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">${isToday ? 'Fokus Hari Ini' : 'Agenda Harian'}</div>
+            <div class="page-sub">${formatIndoDate(d, true)}</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <div class="seg-tabs">
+              <button class="seg-tab" onclick="shiftToday(-1)">&larr; Kemarin</button>
+              <button class="seg-tab ${isToday ? 'active' : ''}" onclick="setToday('${todayYMD()}')">Hari Ini</button>
+              <button class="seg-tab" onclick="shiftToday(1)">Besok &rarr;</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Spanduk Acara Aktif
+      activeEvents.forEach(ev => {
+        const dayNum = diffDays(ev.startDate, d) + 1;
+        const total = getEventDaysCount(ev);
+        html += `
+          <div class="active-event-banner">
+            <div>
+              <div style="font-size:12px;opacity:0.9;font-weight:600;text-transform:uppercase;">Acara Berlangsung ${total > 1 ? `· Hari ke-${dayNum} dari ${total}` : '· Hari-H'}</div>
+              <div style="font-size:18px;font-weight:800;margin-top:2px;">${esc(ev.title)}</div>
+              <div style="font-size:12px;opacity:0.9;margin-top:2px;">${esc(ev.location || 'Lokasi belum diisi')}</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-banner" onclick="openRunSheetFor('${ev.id}', ${dayNum})">Buka Mode Run Sheet</button>
+              <button class="btn" style="background:rgba(255,255,255,0.18);color:#fff;" onclick="openEventDetail('${ev.id}')">Halaman Acara</button>
+            </div>
+          </div>
+        `;
+      });
+
+      html += `<div class="grid-2">`;
+
+      // Kolom Kiri: Jadwal Terikat Jam & Acara
+      html += `
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Jadwal Terikat Jam</div>
+            <button class="btn btn-secondary btn-sm" onclick="openTaskModal(null, {type:'schedule', targetDate:'${d}'})">+ Jadwal</button>
+          </div>
+          ${schedules.length ? `<div class="item-list">${schedules.map(renderTaskRow).join('')}</div>` : `<div class="empty-state">Belum ada jadwal berjam pada tanggal ini.</div>`}
+        </div>
+      `;
+
+      // Kolom Kanan: Prioritas Hari Ini
+      html += `
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Prioritas Hari Ini <span class="badge badge-neutral">${activePrioritiesCount} aktif</span></div>
+            <button class="btn btn-primary btn-sm" onclick="openTaskModal(null, {type:'task', targetDate:'${d}', isPriority:true})">+ Tugas</button>
+          </div>
+          ${activePrioritiesCount > 5 ? `
+            <div class="alert-warning">
+              <strong>Kapasitas Padat:</strong> Ada ${activePrioritiesCount} tugas aktif hari ini (disarankan maks. 5 agar tetap fokus). Pertimbangkan menggeser sebagian ke besok.
+            </div>
+          ` : ''}
+          ${priorities.length ? `<div class="item-list">${priorities.map(renderTaskRow).join('')}</div>` : `<div class="empty-state">Tidak ada tugas prioritas pada tanggal ini.</div>`}
+        </div>
+      `;
+
+      html += `</div>`;
+      return html;
+    }
+
+    function shiftToday(delta) { UI.selectedDate = addDays(UI.selectedDate, delta); renderAll(); }
+    function setToday(ymd) { UI.selectedDate = ymd; renderAll(); }
+
+    function renderTaskRow(t) {
+      const done = t.status === 'Selesai';
+      const ev = t.eventId ? DB.events.find(e => e.id === t.eventId) : null;
+      let statusCls = 'badge-neutral';
+      if (t.status === 'Dikerjakan') statusCls = 'badge-primary';
+      if (t.status === 'Menunggu Pihak Lain') statusCls = 'badge-warning';
+      if (t.status === 'Selesai') statusCls = 'badge-success';
+
+      return `
+        <div class="item-row ${done ? 'done' : ''}">
+          <input type="checkbox" class="chk" ${done ? 'checked' : ''} onchange="toggleTaskDone('${t.id}')" title="Tandai selesai">
+          <div class="item-body">
+            <div class="item-title">
+              ${t.type === 'schedule' && t.startTime ? `<span style="color:var(--primary);margin-right:6px;">${esc(t.startTime)}${t.endTime ? '–'+esc(t.endTime) : ''}</span>` : ''}
+              ${esc(t.title)}
+            </div>
+            <div class="item-meta">
+              ${moduleBadge(t.moduleId)}
+              <span class="badge ${statusCls}" style="cursor:pointer;" onclick="cycleTaskStatus('${t.id}')" title="Klik untuk ganti status cepat">${esc(t.status)}</span>
+              ${t.pic ? `<span>PIC: <strong>${esc(t.pic)}</strong></span>` : ''}
+              ${t.tag ? `<span class="badge badge-neutral">#${esc(t.tag)}</span>` : ''}
+              ${t.hardDeadline ? `<span class="badge badge-danger">Tenggat: ${formatShortDate(t.hardDeadline)}</span>` : ''}
+              ${ev ? `<a href="javascript:void(0)" onclick="openEventDetail('${ev.id}')" style="font-weight:600;">@${esc(ev.title)}</a>` : ''}
+              ${t.url ? `<a href="${esc(t.url)}" target="_blank" rel="noopener">Tautan &nearr;</a>` : ''}
+            </div>
+          </div>
+          <div class="item-actions">
+            <button class="btn btn-ghost btn-sm" onclick="openTaskModal('${t.id}')" title="Edit">Edit</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleTaskDone(id) {
+      const t = DB.tasks.find(x => x.id === id);
+      if (!t) return;
+      t.status = t.status === 'Selesai' ? 'Antrean' : 'Selesai';
+      if (t.status !== 'Menunggu Pihak Lain') t.waitingSince = '';
+      saveDB();
+      renderAll();
+    }
+
+    function cycleTaskStatus(id) {
+      const t = DB.tasks.find(x => x.id === id);
+      if (!t) return;
+      const idx = TASK_STATUSES.indexOf(t.status);
+      t.status = TASK_STATUSES[(idx + 1) % TASK_STATUSES.length];
+      t.waitingSince = t.status === 'Menunggu Pihak Lain' ? todayYMD() : '';
+      saveDB();
+      renderAll();
+    }
+
+    /* ==========================================================================
+       6. TAMPILAN 2: HORIZON WAKTU (MINGGUAN / BULANAN / TAHUNAN)
+       ========================================================================== */
+    function renderHorizonView() {
+      let html = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">Horizon Waktu</div>
+            <div class="page-sub">Peta eksekusi mingguan, kalender bulanan, hingga kepadatan tahunan</div>
+          </div>
+          <div class="seg-tabs">
+            <button class="seg-tab ${UI.horizonMode === 'weekly' ? 'active' : ''}" onclick="setHorizonMode('weekly')">Mingguan</button>
+            <button class="seg-tab ${UI.horizonMode === 'monthly' ? 'active' : ''}" onclick="setHorizonMode('monthly')">Bulanan</button>
+            <button class="seg-tab ${UI.horizonMode === 'yearly' ? 'active' : ''}" onclick="setHorizonMode('yearly')">Tahunan</button>
+          </div>
+        </div>
+      `;
+      if (UI.horizonMode === 'weekly') html += renderWeeklyHorizon();
+      else if (UI.horizonMode === 'monthly') html += renderMonthlyHorizon();
+      else html += renderYearlyHorizon();
+      return html;
+    }
+
+    function setHorizonMode(m) { UI.horizonMode = m; renderAll(); }
+
+    function renderWeeklyHorizon() {
+      const mon = UI.weekAnchor;
+      const sun = addDays(mon, 6);
+      const days = Array.from({ length: 7 }, (_, i) => addDays(mon, i));
+
+      // Acara yang beririsan dengan pekan ini
+      const weekEvents = DB.events.filter(ev => {
+        const end = ev.endDate || ev.startDate;
+        return ev.startDate <= sun && end >= mon;
+      }).sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+      // Hitung tenggat keras dalam minggu ini
+      const hardDeadlines = DB.tasks.filter(t => t.status !== 'Selesai' && t.hardDeadline && t.hardDeadline >= mon && t.hardDeadline <= sun);
+
+      let html = `
+        <div class="card" style="margin-bottom:14px;">
+          <div class="card-header" style="margin-bottom:8px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-secondary btn-sm" onclick="shiftWeek(-7)">&larr; Pekan Lalu</button>
+              <button class="btn btn-secondary btn-sm" onclick="UI.weekAnchor=getMonday(todayYMD());renderAll()">Pekan Ini</button>
+              <button class="btn btn-secondary btn-sm" onclick="shiftWeek(7)">Pekan Depan &rarr;</button>
+              <strong style="margin-left:6px;">${formatShortDate(mon)} – ${formatIndoDate(sun)}</strong>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="copyWeeklySummary()">Salin Ringkasan Mingguan</button>
+          </div>
+
+          ${hardDeadlines.length > 3 ? `
+            <div class="alert-warning" style="margin-top:8px;">
+              <strong>Peringatan Kepadatan Tenggat:</strong> Ada ${hardDeadlines.length} tenggat keras aktif dalam pekan ini (batas nyaman maks. 3).
+            </div>
+          ` : ''}
+
+          <!-- Blok Pengelompokan Acara 1 Minggu -->
+          <div style="margin-top:10px;padding:12px;background:var(--bg-subtle);border-radius:10px;">
+            <div style="font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:8px;text-transform:uppercase;">
+              Rangkaian Acara Pekan Ini (${weekEvents.length} acara)
+            </div>
+            ${weekEvents.length ? `
+              <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                ${weekEvents.map(ev => {
+                  const m = getModule(ev.moduleId);
+                  const dur = getEventDaysCount(ev);
+                  return `
+                    <div onclick="openEventDetail('${ev.id}')" style="cursor:pointer;background:var(--bg-surface);border:1px solid var(--border);border-left:4px solid ${m.color};padding:8px 12px;border-radius:8px;min-width:210px;">
+                      <div style="font-weight:700;font-size:13px;">${esc(ev.title)}</div>
+                      <div style="font-size:11px;color:var(--text-faint);margin-top:2px;">
+                        ${formatShortDate(ev.startDate)}${dur > 1 ? ' – ' + formatShortDate(ev.endDate) + ` (${dur} hari)` : ''} · ${esc(m.code)}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : `<div style="font-size:12px;color:var(--text-faint);">Tidak ada acara terjadwal di pekan ini.</div>`}
+          </div>
+        </div>
+
+        <div class="week-grid">
+          ${days.map(ymd => {
+            const dObj = parseLocalYMD(ymd);
+            const isT = ymd === todayYMD();
+            const dEvents = DB.events.filter(ev => isDateInRange(ymd, ev.startDate, ev.endDate));
+            const dTasks = DB.tasks.filter(t => t.targetDate === ymd || t.hardDeadline === ymd);
+            return `
+              <div class="day-col ${isT ? 'today' : ''}">
+                <div class="day-col-head">
+                  <span>${HARI_ID[dObj.getDay()]}, ${dObj.getDate()} ${BULAN_SHORT[dObj.getMonth()]}</span>
+                  <button class="btn-ghost" style="padding:2px 6px;font-size:12px;" onclick="openTaskModal(null, {targetDate:'${ymd}'})" title="Tambah tugas">+</button>
+                </div>
+                ${dEvents.map(ev => {
+                  const m = getModule(ev.moduleId);
+                  const dur = getEventDaysCount(ev);
+                  const dayN = diffDays(ev.startDate, ymd) + 1;
+                  return `<div class="cal-event-chip" style="background:${m.color}" onclick="openEventDetail('${ev.id}')">${esc(ev.title)}${dur > 1 ? ` (H${dayN}/${dur})` : ''}</div>`;
+                }).join('')}
+                ${dTasks.map(t => `
+                  <div onclick="openTaskModal('${t.id}')" style="cursor:pointer;font-size:12px;padding:5px 7px;border-radius:6px;background:var(--bg-subtle);border-left:3px solid ${getModule(t.moduleId).color};${t.status==='Selesai'?'opacity:0.55;text-decoration:line-through;':''}">
+                    ${t.startTime ? `<strong>${esc(t.startTime)}</strong> ` : ''}${esc(t.title)}
+                  </div>
+                `).join('')}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+      return html;
+    }
+
+    function shiftWeek(delta) { UI.weekAnchor = addDays(UI.weekAnchor, delta); renderAll(); }
+
+    function copyWeeklySummary() {
+      const mon = UI.weekAnchor;
+      const sun = addDays(mon, 6);
+      const weekEvents = DB.events.filter(ev => ev.startDate <= sun && (ev.endDate || ev.startDate) >= mon);
+      const weekTasks = DB.tasks.filter(t => (t.targetDate >= mon && t.targetDate <= sun) || (t.hardDeadline >= mon && t.hardDeadline <= sun));
+
+      let txt = `RINGKASAN PEKAN (${formatShortDate(mon)} - ${formatIndoDate(sun)})\n`;
+      txt += `====================================\n`;
+      txt += `RANGKAIAN ACARA:\n`;
+      if (!weekEvents.length) txt += `- (Tidak ada acara)\n`;
+      weekEvents.forEach(ev => {
+        const dur = getEventDaysCount(ev);
+        txt += `- ${ev.title} (${formatShortDate(ev.startDate)}${dur>1?' - '+formatShortDate(ev.endDate):''}) [${getModule(ev.moduleId).name}]\n`;
+      });
+      txt += `\nDAFTAR TUGAS & JADWAL:\n`;
+      if (!weekTasks.length) txt += `- (Tidak ada tugas)\n`;
+      weekTasks.forEach(t => {
+        const cek = t.status === 'Selesai' ? '[x]' : '[ ]';
+        txt += `${cek} ${formatShortDate(t.targetDate || t.hardDeadline)} ${t.startTime ? t.startTime+' ' : ''}- ${t.title} (${t.status}${t.pic ? ', PIC: '+t.pic : ''})\n`;
+      });
+      copyToClipboard(txt, 'Ringkasan Mingguan');
+    }
+
+    function renderMonthlyHorizon() {
+      const y = UI.calYear, m = UI.calMonth;
+      const firstDay = new Date(y, m, 1);
+      const startDow = (firstDay.getDay() + 6) % 7; // Senin = 0
+      const gridStart = new Date(y, m, 1 - startDow);
+
+      const cells = [];
+      for (let i = 0; i < 42; i++) {
+        const d = new Date(gridStart);
+        d.setDate(gridStart.getDate() + i);
+        cells.push(d);
+      }
+
+      return `
+        <div class="card">
+          <div class="card-header">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button class="btn btn-secondary btn-sm" onclick="shiftMonth(-1)">&larr;</button>
+              <strong style="font-size:16px;min-width:140px;text-align:center;">${BULAN_ID[m]} ${y}</strong>
+              <button class="btn btn-secondary btn-sm" onclick="shiftMonth(1)">&rarr;</button>
+              <button class="btn btn-ghost btn-sm" onclick="UI.calYear=new Date().getFullYear();UI.calMonth=new Date().getMonth();renderAll()">Bulan Ini</button>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="openEventModal()">+ Tambah Acara</button>
+          </div>
+          <div class="cal-grid">
+            ${['Sen','Sel','Rab','Kam','Jum','Sab','Min'].map(h => `<div class="cal-dow">${h}</div>`).join('')}
+            ${cells.map(d => {
+              const ymd = toLocalYMD(d);
+              const other = d.getMonth() !== m;
+              const isT = ymd === todayYMD();
+              const evs = DB.events.filter(ev => isDateInRange(ymd, ev.startDate, ev.endDate));
+              const dls = DB.tasks.filter(t => t.hardDeadline === ymd && t.status !== 'Selesai');
+              return `
+                <div class="cal-cell ${other ? 'other-month' : ''} ${isT ? 'is-today' : ''}" onclick="openTaskModal(null, {targetDate:'${ymd}'})">
+                  <div class="cal-date-num">${d.getDate()}</div>
+                  ${evs.map(ev => {
+                    const mod = getModule(ev.moduleId);
+                    const dur = getEventDaysCount(ev);
+                    const dayN = diffDays(ev.startDate, ymd) + 1;
+                    return `<div class="cal-event-chip" style="background:${mod.color}" onclick="event.stopPropagation();openEventDetail('${ev.id}')" title="${esc(ev.title)}">${esc(ev.title)}${dur > 1 ? ` (${dayN}/${dur})` : ''}</div>`;
+                  }).join('')}
+                  ${dls.slice(0, 2).map(t => `<div class="cal-dl-dot" onclick="event.stopPropagation();openTaskModal('${t.id}')" title="Tenggat: ${esc(t.title)}">! ${esc(t.title)}</div>`).join('')}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function shiftMonth(delta) {
+      UI.calMonth += delta;
+      if (UI.calMonth < 0) { UI.calMonth = 11; UI.calYear--; }
+      if (UI.calMonth > 11) { UI.calMonth = 0; UI.calYear++; }
+      renderAll();
+    }
+
+    function renderYearlyHorizon() {
+      const y = UI.yearViewYear;
+      return `
+        <div class="card-header">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button class="btn btn-secondary btn-sm" onclick="UI.yearViewYear--;renderAll()">&larr; ${y - 1}</button>
+            <strong style="font-size:18px;padding:0 10px;">Peta Tahun ${y}</strong>
+            <button class="btn btn-secondary btn-sm" onclick="UI.yearViewYear++;renderAll()">${y + 1} &rarr;</button>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="openEventModal()">+ Tambah Acara</button>
+        </div>
+        <div class="grid-3">
+          ${BULAN_ID.map((bName, mIdx) => {
+            const mStart = `${y}-${String(mIdx+1).padStart(2,'0')}-01`;
+            const mEnd = `${y}-${String(mIdx+1).padStart(2,'0')}-31`;
+            const evs = DB.events.filter(ev => ev.startDate <= mEnd && (ev.endDate || ev.startDate) >= mStart).sort((a,b) => a.startDate.localeCompare(b.startDate));
+            const density = evs.length >= 3 ? 'badge-warning' : (evs.length > 0 ? 'badge-primary' : 'badge-neutral');
+            return `
+              <div class="card" style="padding:14px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                  <button style="font-weight:800;font-size:15px;color:var(--text-main);" onclick="UI.calYear=${y};UI.calMonth=${mIdx};setHorizonMode('monthly')">${bName} &rarr;</button>
+                  <span class="badge ${density}">${evs.length} acara</span>
+                </div>
+                ${evs.length ? `
+                  <div style="display:flex;flex-direction:column;gap:6px;">
+                    ${evs.map(ev => {
+                      const mod = getModule(ev.moduleId);
+                      return `
+                        <div onclick="openEventDetail('${ev.id}')" style="cursor:pointer;font-size:12px;padding:6px 8px;border-radius:6px;background:var(--bg-subtle);border-left:3px solid ${mod.color};">
+                          <div style="font-weight:700;">${esc(ev.title)}</div>
+                          <div style="font-size:11px;color:var(--text-faint);">${formatShortDate(ev.startDate)}${getEventDaysCount(ev)>1 ? ' – '+formatShortDate(ev.endDate) : ''}</div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                ` : `<div style="font-size:12px;color:var(--text-faint);">Belum ada acara</div>`}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    /* ==========================================================================
+       7. TAMPILAN 3: PROYEK & MODUL (MODUL DINAMIS)
+       ========================================================================== */
+    function renderProjectsView() {
+      const f = UI.projectModuleFilter;
+      const events = DB.events.filter(ev => f === 'all' || ev.moduleId === f).sort((a,b) => a.startDate.localeCompare(b.startDate));
+      const standaloneTasks = DB.tasks.filter(t => !t.eventId && (f === 'all' || t.moduleId === f)).sort((a,b) => (a.status==='Selesai') - (b.status==='Selesai'));
+
+      return `
+        <div class="page-header">
+          <div>
+            <div class="page-title">Proyek &amp; Modul</div>
+            <div class="page-sub">Kelola divisi secara fleksibel, pantau acara dan tugas lintas modul</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" onclick="openModulesModal()">Kelola Modul</button>
+            <button class="btn btn-primary btn-sm" onclick="openEventModal()">+ Acara Baru</button>
+          </div>
+        </div>
+
+        <div class="pill-row" style="margin-bottom:18px;">
+          <button class="pill ${f === 'all' ? 'active' : ''}" onclick="UI.projectModuleFilter='all';renderAll()">Semua Modul</button>
+          ${DB.modules.map(m => `
+            <button class="pill ${f === m.id ? 'active' : ''}" onclick="UI.projectModuleFilter='${m.id}';renderAll()">
+              <span class="dot" style="background:${m.color};margin-right:4px;"></span>${esc(m.name)}
+            </button>
+          `).join('')}
+        </div>
+
+        <h3 style="font-size:15px;font-weight:700;margin-bottom:10px;">Acara &amp; Proyek (${events.length})</h3>
+        ${events.length ? `
+          <div class="grid-3" style="margin-bottom:24px;">
+            ${events.map(ev => {
+              const cd = getEventCountdown(ev);
+              const prog = getEventProgress(ev);
+              const dur = getEventDaysCount(ev);
+              return `
+                <div class="card" style="cursor:pointer;display:flex;flex-direction:column;gap:10px;" onclick="openEventDetail('${ev.id}')">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                    ${moduleBadge(ev.moduleId)}
+                    <span class="badge ${cd.cls}">${cd.label}</span>
+                  </div>
+                  <div>
+                    <div style="font-size:16px;font-weight:700;">${esc(ev.title)}</div>
+                    <div style="font-size:12px;color:var(--text-faint);margin-top:3px;">
+                      ${formatIndoDate(ev.startDate)}${dur > 1 ? ' – ' + formatIndoDate(ev.endDate) + ` (${dur} hari)` : ''}
+                    </div>
+                  </div>
+                  <div style="margin-top:auto;">
+                    <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+                      <span style="color:var(--text-muted);">Kesiapan</span>
+                      <strong>${prog.pct}% (${prog.done}/${prog.total})</strong>
+                    </div>
+                    <div class="progress-track"><div class="progress-fill" style="width:${prog.pct}%"></div></div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : `<div class="empty-state" style="margin-bottom:24px;">Belum ada acara pada filter modul ini.</div>`}
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Tugas Mandiri per Modul (${standaloneTasks.length})</div>
+            <button class="btn btn-secondary btn-sm" onclick="openTaskModal(null, {moduleId:'${f==='all'?(DB.modules[0]?.id||''):f}'})">+ Tugas Mandiri</button>
+          </div>
+          ${standaloneTasks.length ? `<div class="item-list">${standaloneTasks.map(renderTaskRow).join('')}</div>` : `<div class="empty-state">Tidak ada tugas mandiri pada filter ini.</div>`}
+        </div>
+      `;
+    }
+
+    /* ==========================================================================
+       8. TAMPILAN 4: TINDAK LANJUT (FOLLOW-UP)
+       ========================================================================== */
+    function renderFollowupView() {
+      const list = getWaitingTasks();
+      const tNow = todayYMD();
+      return `
+        <div class="page-header">
+          <div>
+            <div class="page-title">Tindak Lanjut (Follow-up)</div>
+            <div class="page-sub">Semua tugas berstatus "Menunggu Pihak Lain" diurutkan dari yang paling lama tertahan</div>
+          </div>
+        </div>
+        ${list.length ? `
+          <div class="item-list">
+            ${list.map(t => {
+              const daysWait = Math.max(0, diffDays(t.waitingSince || t.createdAt || tNow, tNow));
+              const ev = t.eventId ? DB.events.find(e => e.id === t.eventId) : null;
+              return `
+                <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+                  <div style="flex:1;min-width:220px;">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                      <span class="badge badge-warning">Tertahan ${daysWait} hari</span>
+                      ${moduleBadge(t.moduleId)}
+                      ${ev ? `<a href="javascript:void(0)" onclick="openEventDetail('${ev.id}')" style="font-size:12px;font-weight:600;">@${esc(ev.title)}</a>` : ''}
+                    </div>
+                    <div style="font-size:15px;font-weight:700;">${esc(t.title)}</div>
+                    <div style="font-size:12px;color:var(--text-faint);margin-top:3px;">
+                      PIC: <strong>${esc(t.pic || 'Belum ditentukan')}</strong>
+                      ${t.hardDeadline ? ` · Tenggat Keras: <strong style="color:var(--danger);">${formatIndoDate(t.hardDeadline)}</strong>` : ''}
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button class="btn btn-secondary btn-sm" onclick="setTaskStatus('${t.id}','Dikerjakan')">Lanjut Dikerjakan</button>
+                    <button class="btn btn-primary btn-sm" onclick="setTaskStatus('${t.id}','Selesai')">Tandai Selesai</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : `<div class="empty-state">Tidak ada tugas yang tertahan menunggu pihak lain. Semua jalur lancar!</div>`}
+      `;
+    }
+
+    function setTaskStatus(id, status) {
+      const t = DB.tasks.find(x => x.id === id);
+      if (!t) return;
+      t.status = status;
+      t.waitingSince = status === 'Menunggu Pihak Lain' ? todayYMD() : '';
+      saveDB();
+      renderAll();
+      showToast(`Status diubah ke "${status}"`);
+    }
+
+    /* ==========================================================================
+       9. TAMPILAN 5: RUN SHEET (MODE LAPANGAN HARI-H)
+       ========================================================================== */
+    function getDefaultRunsheetEvent() {
+      if (UI.runsheetEventId && DB.events.some(e => e.id === UI.runsheetEventId)) {
+        return DB.events.find(e => e.id === UI.runsheetEventId);
+      }
+      const t = todayYMD();
+      const ongoing = DB.events.find(e => isDateInRange(t, e.startDate, e.endDate));
+      if (ongoing) return ongoing;
+      const upcoming = DB.events.filter(e => e.startDate >= t).sort((a,b) => a.startDate.localeCompare(b.startDate))[0];
+      return upcoming || DB.events[0] || null;
+    }
+
+    function renderRunSheetView() {
+      const ev = getDefaultRunsheetEvent();
+      if (!ev) {
+        return `<div class="empty-state">Belum ada acara. Buat acara terlebih dahulu untuk menggunakan Mode Run Sheet.</div>`;
+      }
+      UI.runsheetEventId = ev.id;
+      const totalDays = getEventDaysCount(ev);
+      if (UI.runsheetDay > totalDays) UI.runsheetDay = 1;
+
+      return `
+        <div class="page-header">
+          <div>
+            <div class="page-title">Mode Run Sheet Lapangan</div>
+            <div class="page-sub">Ceklist eksekusi per jam dengan catatan Plan B &amp; kontak cepat</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select class="form-control" style="width:auto;min-width:210px;" onchange="UI.runsheetEventId=this.value;UI.runsheetDay=1;renderAll()">
+              ${DB.events.map(e => `<option value="${e.id}" ${e.id===ev.id?'selected':''}>${esc(e.title)} (${formatShortDate(e.startDate)})</option>`).join('')}
+            </select>
+            <button class="btn btn-secondary btn-sm" onclick="openEventDetail('${ev.id}')">Halaman Acara</button>
+          </div>
+        </div>
+        ${renderRunSheetBody(ev)}
+      `;
+    }
+
+    function renderRunSheetBody(ev) {
+      const totalDays = getEventDaysCount(ev);
+      if (UI.runsheetDay > totalDays) UI.runsheetDay = 1;
+      const rows = ((ev.runsheet && ev.runsheet[UI.runsheetDay]) || []).slice().sort((a,b) => (a.time||'99:99').localeCompare(b.time||'99:99'));
+      const dayDate = addDays(ev.startDate, UI.runsheetDay - 1);
+
+      let html = '';
+      if (totalDays > 1) {
+        html += `<div class="pill-row" style="margin-bottom:14px;">`;
+        for (let i = 1; i <= totalDays; i++) {
+          const dStr = formatShortDate(addDays(ev.startDate, i - 1));
+          html += `<button class="pill ${UI.runsheetDay === i ? 'active' : ''}" onclick="UI.runsheetDay=${i};renderAll()">Hari ${i} · ${dStr}</button>`;
+        }
+        html += `</div>`;
+      }
+
+      html += `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+          <div style="font-weight:700;color:var(--text-muted);">Jadwal ${totalDays > 1 ? `Hari ${UI.runsheetDay} — ` : ''}${formatIndoDate(dayDate, true)}</div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-secondary btn-sm" onclick="copyRunSheetText('${ev.id}', ${UI.runsheetDay})">Salin Run Sheet (Teks)</button>
+            <button class="btn btn-primary btn-sm" onclick="openRunSheetModal('${ev.id}', ${UI.runsheetDay})">+ Baris Jadwal</button>
+          </div>
+        </div>
+      `;
+
+      if (!rows.length) {
+        html += `<div class="empty-state">Belum ada baris Run Sheet untuk hari ini. Klik "+ Baris Jadwal" untuk menambahkan.</div>`;
+      } else {
+        html += `<div class="item-list">`;
+        rows.forEach(r => {
+          const hasPlan = (r.planB && r.planB.trim()) || (r.contact && r.contact.trim());
+          html += `
+            <div class="rs-row ${r.done ? 'done' : ''}">
+              <div class="rs-main">
+                <input type="checkbox" class="chk chk-lg" ${r.done ? 'checked' : ''} onchange="toggleRunSheetRow('${ev.id}', ${UI.runsheetDay}, '${r.id}')">
+                <div class="rs-time">${esc(r.time || '--:--')}</div>
+                <div style="flex:1;min-width:0;">
+                  <div style="font-size:15px;font-weight:700;${r.done ? 'text-decoration:line-through;' : ''}">${esc(r.activity)}</div>
+                  <div style="font-size:13px;color:var(--text-muted);margin-top:2px;">Pos / PIC: <strong>${esc(r.posPic || '-')}</strong></div>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  ${hasPlan ? `<button class="btn btn-secondary btn-sm" onclick="togglePlanB('pb_${r.id}')">Plan B &amp; Kontak</button>` : ''}
+                  <button class="btn btn-ghost btn-sm" onclick="openRunSheetModal('${ev.id}', ${UI.runsheetDay}, '${r.id}')">Edit</button>
+                </div>
+              </div>
+              ${hasPlan ? `
+                <div class="rs-planb" id="pb_${r.id}">
+                  ${r.planB ? `<div><strong>Plan B:</strong> ${esc(r.planB)}</div>` : ''}
+                  ${r.contact ? `<div style="margin-top:4px;"><strong>Kontak Cepat:</strong> ${esc(r.contact)}</div>` : ''}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        });
+        html += `</div>`;
+      }
+      return html;
+    }
+
+    function togglePlanB(elId) {
+      const el = document.getElementById(elId);
+      if (el) el.classList.toggle('open');
+    }
+
+    function toggleRunSheetRow(evId, day, rowId) {
+      const ev = DB.events.find(e => e.id === evId);
+      if (!ev || !ev.runsheet || !ev.runsheet[day]) return;
+      const row = ev.runsheet[day].find(r => r.id === rowId);
+      if (row) { row.done = !row.done; saveDB(); renderAll(); }
+    }
+
+    function copyRunSheetText(evId, day) {
+      const ev = DB.events.find(e => e.id === evId);
+      if (!ev) return;
+      const rows = ((ev.runsheet && ev.runsheet[day]) || []).slice().sort((a,b) => (a.time||'').localeCompare(b.time||''));
+      const dStr = formatIndoDate(addDays(ev.startDate, day - 1), true);
+      let txt = `RUN SHEET: ${ev.title}\nHari ${day} (${dStr}) | Lokasi: ${ev.location || '-'}\n====================================\n`;
+      if (!rows.length) txt += '(Belum ada jadwal)\n';
+      rows.forEach(r => {
+        txt += `${r.done ? '[x]' : '[ ]'} ${r.time || '--:--'} | ${r.activity} (PIC: ${r.posPic || '-'})\n`;
+        if (r.planB) txt += `    Plan B: ${r.planB}\n`;
+        if (r.contact) txt += `    Kontak: ${r.contact}\n`;
+      });
+      copyToClipboard(txt, 'Run Sheet');
+    }
+
+    /* ==========================================================================
+       10. HALAMAN KHUSUS ACARA (EVENT WORKSPACE)
+       ========================================================================== */
+    function renderEventDetailView() {
+      const ev = DB.events.find(e => e.id === UI.activeEventId);
+      if (!ev) { navigate('projects'); return ''; }
+
+      const cd = getEventCountdown(ev);
+      const prog = getEventProgress(ev);
+      const dur = getEventDaysCount(ev);
+
+      let html = `
+        <div style="margin-bottom:12px;">
+          <button class="btn btn-ghost btn-sm" onclick="navigate('${UI.prevView || 'projects'}')">&larr; Kembali</button>
+        </div>
+
+        <div class="card" style="margin-bottom:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                ${moduleBadge(ev.moduleId)}
+                <span class="badge ${cd.cls}">${cd.label}</span>
+                ${dur > 1 ? `<span class="badge badge-neutral">${dur} Hari</span>` : ''}
+              </div>
+              <div class="page-title">${esc(ev.title)}</div>
+              <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">
+                ${formatIndoDate(ev.startDate)}${dur > 1 ? ' – ' + formatIndoDate(ev.endDate) : ''}
+                ${ev.location ? ` · Lokasi: <strong>${esc(ev.location)}</strong>` : ''}
+                ${ev.participants ? ` · Target: <strong>${esc(ev.participants)}</strong>` : ''}
+              </div>
+              ${ev.notes ? `<div style="font-size:13px;color:var(--text-faint);margin-top:6px;">${esc(ev.notes)}</div>` : ''}
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-secondary btn-sm" onclick="openEventModal('${ev.id}')">Edit Acara</button>
+              <button class="btn btn-danger btn-sm" onclick="confirmDeleteEvent('${ev.id}')">Hapus</button>
+            </div>
+          </div>
+
+          <div style="margin-top:14px;">
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;">
+              <span>Kesiapan Total (Tugas + Logistik)</span>
+              <strong>${prog.pct}% (${prog.done}/${prog.total} tuntas)</strong>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:${prog.pct}%"></div></div>
+          </div>
+        </div>
+
+        <div class="seg-tabs" style="margin-bottom:16px;">
+          <button class="seg-tab ${UI.eventTab==='tasks'?'active':''}" onclick="UI.eventTab='tasks';renderAll()">1. Daftar Tugas (PM)</button>
+          <button class="seg-tab ${UI.eventTab==='logistics'?'active':''}" onclick="UI.eventTab='logistics';renderAll()">2. Kebutuhan &amp; Logistik</button>
+          <button class="seg-tab ${UI.eventTab==='runsheet'?'active':''}" onclick="UI.eventTab='runsheet';renderAll()">3. Jadwal &amp; Run Sheet</button>
+          <button class="seg-tab ${UI.eventTab==='contacts'?'active':''}" onclick="UI.eventTab='contacts';renderAll()">4. PIC, Kontak &amp; Tautan</button>
+        </div>
+      `;
+
+      if (UI.eventTab === 'tasks') html += renderEventTasksTab(ev);
+      else if (UI.eventTab === 'logistics') html += renderEventLogisticsTab(ev);
+      else if (UI.eventTab === 'runsheet') html += `<div class="card">${renderRunSheetBody(ev)}</div>`;
+      else html += renderEventContactsTab(ev);
+
+      return html;
+    }
+
+    function renderEventTasksTab(ev) {
+      const tasks = DB.tasks.filter(t => t.eventId === ev.id).sort((a,b) => (a.targetDate||'9999').localeCompare(b.targetDate||'9999'));
+      return `
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Daftar Tugas Acara (${tasks.length})</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn btn-secondary btn-sm" onclick="applyEOTemplate('${ev.id}')">Terapkan Templat EO</button>
+              <button class="btn btn-primary btn-sm" onclick="openTaskModal(null, {eventId:'${ev.id}', moduleId:'${ev.moduleId}', phase:'Pra-Acara'})">+ Tambah Tugas Acara</button>
+            </div>
+          </div>
+          ${tasks.length ? `
+            <div class="item-list">
+              ${tasks.map(t => {
+                const rel = t.targetDate ? diffDays(ev.startDate, t.targetDate) : null;
+                const relLabel = rel === null ? '' : (rel === 0 ? 'Hari-H' : (rel < 0 ? `H${rel}` : `H+${rel}`));
+                return `
+                  <div style="position:relative;">
+                    ${relLabel ? `<div style="font-size:11px;font-weight:700;color:var(--text-faint);margin-bottom:3px;">${relLabel} · ${esc(t.phase || 'Umum')} (${formatShortDate(t.targetDate)})</div>` : ''}
+                    ${renderTaskRow(t)}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `<div class="empty-state">Belum ada tugas. Klik "Terapkan Templat EO" untuk membuat kerangka H-30 s.d. H+3 secara otomatis.</div>`}
+        </div>
+      `;
+    }
+
+    function applyEOTemplate(evId) {
+      const ev = DB.events.find(e => e.id === evId);
+      if (!ev) return;
+      const end = ev.endDate || ev.startDate;
+      const tpl = [
+        { offset: -30, title: 'Kunci konsep, lokasi, & desain publikasi', phase: 'Pra-Acara', tag: 'Konsep' },
+        { offset: -14, title: 'Konfirmasi jumlah peserta, konsumsi, & pembagian PIC', phase: 'Pra-Acara', tag: 'Konsumsi' },
+        { offset: -7,  title: 'Finalisasi cetakan, perlengkapan, & skema parkir', phase: 'Pra-Acara', tag: 'Logistik' },
+        { offset: -3,  title: 'Gladi teknis, cek proyektor, audio, & OBS', phase: 'Pra-Acara', tag: 'Teknis' },
+        { offset: -1,  title: 'Pengecekan akhir ruangan & finalisasi Run Sheet', phase: 'Pra-Acara', tag: 'Final' },
+        { offset: 3,   title: 'Pengembalian inventaris, arsip dokumentasi, & evaluasi', phase: 'Pasca-Acara', tag: 'Evaluasi', fromEnd: true }
+      ];
+      tpl.forEach(item => {
+        const base = item.fromEnd ? end : ev.startDate;
+        const dt = addDays(base, item.offset);
+        DB.tasks.push({
+          id: uid('tsk'), title: item.title, moduleId: ev.moduleId, type: 'task',
+          targetDate: dt, startTime: '', endTime: '', hardDeadline: item.offset < 0 ? dt : '',
+          status: 'Antrean', waitingSince: '', pic: '', tag: item.tag, url: '',
+          eventId: ev.id, phase: item.phase, isPriority: false, notes: '', createdAt: todayYMD()
+        });
+      });
+      saveDB();
+      renderAll();
+      showToast('Templat 6 tugas EO berhasil ditambahkan');
+    }
+
+    function renderEventLogisticsTab(ev) {
+      const all = ev.logistics || [];
+      const f = UI.logisticsFilter;
+      const list = all.filter(l => f === 'all' ? true : (f === 'done' ? l.done : !l.done));
+      const allStatuses = [...DEFAULT_LOGISTICS_STATUSES, ...DB.customLogisticsStatuses];
+
+      return `
+        <div class="card">
+          <div class="card-header">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <div class="card-title">Rentetan Kebutuhan &amp; Logistik (${all.filter(l=>l.done).length}/${all.length} beres)</div>
+              <div class="seg-tabs">
+                <button class="seg-tab ${f==='all'?'active':''}" onclick="UI.logisticsFilter='all';renderAll()">Semua</button>
+                <button class="seg-tab ${f==='open'?'active':''}" onclick="UI.logisticsFilter='open';renderAll()">Belum Beres</button>
+                <button class="seg-tab ${f==='done'?'active':''}" onclick="UI.logisticsFilter='done';renderAll()">Sudah Beres</button>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="openLogisticsModal('${ev.id}')">+ Tambah Kebutuhan</button>
+          </div>
+          ${list.length ? `
+            <div class="item-list">
+              ${list.map(l => `
+                <div class="item-row ${l.done ? 'done' : ''}">
+                  <input type="checkbox" class="chk" ${l.done ? 'checked' : ''} onchange="toggleLogisticsDone('${ev.id}','${l.id}')" title="Centang jika sudah tuntas (terpisah dari teks status)">
+                  <div class="item-body">
+                    <div class="item-title">${esc(l.name)} ${l.qty ? `<span style="font-weight:500;color:var(--text-muted);">(${esc(l.qty)})</span>` : ''}</div>
+                    <div class="item-meta">
+                      <span class="badge badge-neutral">${esc(l.category)}</span>
+                      <span class="badge badge-neutral">${esc(l.dayScope || 'Semua Hari')}</span>
+                      ${l.pic ? `<span>PIC: <strong>${esc(l.pic)}</strong></span>` : ''}
+                      ${l.url ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">Buka Tautan &nearr;</a>` : ''}
+                    </div>
+                  </div>
+                  <div class="item-actions" style="flex-wrap:wrap;justify-content:flex-end;">
+                    <select class="form-control" style="width:auto;padding:4px 8px;font-size:12px;" onchange="handleQuickLogisticsStatus('${ev.id}','${l.id}', this)">
+                      ${allStatuses.map(st => `<option value="${esc(st)}" ${l.status===st?'selected':''}>${esc(st)}</option>`).join('')}
+                      ${!allStatuses.includes(l.status) && l.status ? `<option value="${esc(l.status)}" selected>${esc(l.status)}</option>` : ''}
+                      <option value="__custom__">+ Isi sendiri...</option>
+                    </select>
+                    <button class="btn btn-ghost btn-sm" onclick="openLogisticsModal('${ev.id}','${l.id}')">Edit</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : `<div class="empty-state">Belum ada item kebutuhan pada filter ini.</div>`}
+        </div>
+      `;
+    }
+
+    function toggleLogisticsDone(evId, logId) {
+      const ev = DB.events.find(e => e.id === evId);
+      const item = ev?.logistics?.find(l => l.id === logId);
+      if (item) { item.done = !item.done; saveDB(); renderAll(); }
+    }
+
+    function handleQuickLogisticsStatus(evId, logId, selectEl) {
+      if (selectEl.value === '__custom__') {
+        openLogisticsModal(evId, logId, true);
+        return;
+      }
+      const ev = DB.events.find(e => e.id === evId);
+      const item = ev?.logistics?.find(l => l.id === logId);
+      if (item) {
+        item.status = selectEl.value;
+        saveDB();
+        renderAll();
+      }
+    }
+
+    function renderEventContactsTab(ev) {
+      const contacts = ev.contacts || [];
+      const links = ev.links || [];
+      return `
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">PIC &amp; Kontak Panitia/Vendor</div>
+              <button class="btn btn-primary btn-sm" onclick="openContactModal('${ev.id}')">+ Kontak</button>
+            </div>
+            ${contacts.length ? `
+              <div class="item-list">
+                ${contacts.map(c => `
+                  <div class="item-row">
+                    <div class="item-body">
+                      <div class="item-title">${esc(c.name)} <span class="badge badge-neutral">${esc(c.role)}</span></div>
+                      <div class="item-meta">
+                        <span><strong>${esc(c.phone || '-')}</strong></span>
+                        ${c.notes ? `<span>· ${esc(c.notes)}</span>` : ''}
+                      </div>
+                    </div>
+                    <button class="btn btn-ghost btn-sm" onclick="deleteEventContact('${ev.id}','${c.id}')">Hapus</button>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `<div class="empty-state">Belum ada kontak PIC.</div>`}
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Tautan File Cepat</div>
+              <button class="btn btn-primary btn-sm" onclick="openLinkModal('${ev.id}')">+ Tautan</button>
+            </div>
+            ${links.length ? `
+              <div class="item-list">
+                ${links.map(l => `
+                  <div class="item-row">
+                    <div class="item-body">
+                      <div class="item-title"><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title)} &nearr;</a></div>
+                      <div class="item-meta" style="word-break:break-all;">${esc(l.url)}</div>
+                    </div>
+                    <button class="btn btn-ghost btn-sm" onclick="deleteEventLink('${ev.id}','${l.id}')">Hapus</button>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `<div class="empty-state">Belum ada tautan file (Drive, Sheets, Canva, dll).</div>`}
+          </div>
+        </div>
+      `;
+    }
+
+    function deleteEventContact(evId, cid) {
+      const ev = DB.events.find(e => e.id === evId);
+      if (ev) { ev.contacts = (ev.contacts||[]).filter(c => c.id !== cid); saveDB(); renderAll(); }
+    }
+    function deleteEventLink(evId, lid) {
+      const ev = DB.events.find(e => e.id === evId);
+      if (ev) { ev.links = (ev.links||[]).filter(l => l.id !== lid); saveDB(); renderAll(); }
+    }
+
+    /* ==========================================================================
+       11. MODAL FORMULIR (ACARA, TUGAS, LOGISTIK, RUN SHEET, MODUL, DATA)
+       ========================================================================== */
+    function openModal(html) {
+      document.getElementById('modalBox').innerHTML = html;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+    function closeModal() {
+      document.getElementById('modalBackdrop').classList.remove('open');
+    }
+
+    // --- Modal Tambah/Edit Acara ---
+    function openEventModal(evId = null) {
+      const ev = evId ? DB.events.find(e => e.id === evId) : null;
+      openModal(`
+        <div class="modal-head">
+          <div class="modal-title">${ev ? 'Edit Acara' : 'Tambah Acara Baru'}</div>
+          <button class="btn btn-ghost btn-sm" onclick="closeModal()">Tutup</button>
+        </div>
+        <form onsubmit="saveEventForm(event, '${ev ? ev.id : ''}')">
+          <div class="modal-body">
+            <div class="form-group">
+              <label class="form-label">Nama Acara *</label>
+              <input class="form-control" name="title" required value="${esc(ev?.title || '')}" placeholder="Misal: Retret Tahunan / Lokakarya">
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Tanggal Mulai *</label>
+                <input type="date" class="form-control" name="startDate" required value="${ev?.startDate || UI.selectedDate}">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Tanggal Selesai (Opsional / Multi-Hari)</label>
+                <input type="date" class="form-control" name="endDate" value="${ev?.endDate || ''}">
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Modul / Divisi *</label>
+              <select class="form-control" name="moduleId" required>
+                ${DB.modules.map(m => `<option value="${m.id}" ${(ev?.moduleId || DB.modules[0]?.id)===m.id?'selected':''}>${esc(m.name)} (${esc(m.code)})</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Lokasi</label>
+                <input class="form-control" name="location" value="${esc(ev?.location || '')}" placeholder="Aula / Ruang Lt. 2">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Target Peserta</label>
+                <input class="form-control" name="participants" value="${esc(ev?.participants || '')}" placeholder="Misal: 80 peserta">
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Catatan Singkat</label>
+              <textarea class="form-control" name="notes" rows="2">${esc(ev?.notes || '')}</textarea>
+            </div>
+            ${!ev ? `
+              <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;">
+                <input type="checkbox" name="autoTemplate" checked style="width:16px;height:16px;">
+                Buat kerangka tugas &amp; Run Sheet EO otomatis
+              </label>
+            ` : ''}
+          </div>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-secondary" onclick="closeModal()">Batal</button>
+            <button type="submit" class="btn btn-primary">Simpan Acara</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveEventForm(e, evId) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const start = fd.get('startDate');
+      let end = fd.get('endDate') || start;
+      if (end < start) end = start;
+
+      if (evId) {
+        const ev = DB.events.find(x => x.id === evId);
+        if (ev) {
+          ev.title = fd.get('title').trim();
+          ev.startDate = start;
+          ev.endDate = end;
+          ev.moduleId = fd.get('moduleId');
+          ev.location = fd.get('location').trim();
+          ev.participants = fd.get('participants').trim();
+          ev.notes = fd.get('notes').trim();
+        }
+        saveDB();
+        closeModal();
+        renderAll();
+        showToast('Acara diperbarui');
+      } else {
+        const newEv = {
+          id: uid('ev'),
+          title: fd.get('title').trim(),
+          startDate: start,
+          endDate: end,
+          moduleId: fd.get('moduleId'),
+          location: fd.get('location').trim(),
+          participants: fd.get('participants').trim(),
+          notes: fd.get('notes').trim(),
+          logistics: [],
+          runsheet: {},
+          contacts: [],
+          links: [],
+          createdAt: todayYMD()
+        };
+        if (fd.get('autoTemplate')) {
+          newEv.runsheet[1] = [
+            { id: uid('rs'), time: '07:30', activity: 'Persiapan ruangan, audio, proyektor & perangkat teknis', posPic: 'Teknis', planB: 'Siapkan perangkat cadangan & cek listrik.', contact: '', done: false },
+            { id: uid('rs'), time: '08:30', activity: 'Registrasi & kedatangan peserta', posPic: 'Registrasi', planB: 'Buka jalur antrean tambahan jika padat.', contact: '', done: false },
+            { id: uid('rs'), time: '09:00', activity: 'Sesi Utama dimulai', posPic: 'Acara / MC', planB: 'Isi pengantar singkat bila pembicara tertunda.', contact: '', done: false }
+          ];
+        }
+        DB.events.push(newEv);
+        if (fd.get('autoTemplate')) applyEOTemplate(newEv.id);
+        saveDB();
+        closeModal();
+        openEventDetail(newEv.id);
+        showToast('Acara baru dibuat');
+      }
+    }
+
+    function confirmDeleteEvent(evId) {
+      const ev = DB.events.find(e => e.id === evId);
+      if (!ev) return;
+      openModal(`
+        <div class="modal-head"><div class="modal-title">Hapus Acara?</div></div>
+        <div class="modal-body">
+          <p>Yakin ingin menghapus acara <strong>${esc(ev.title)}</strong> beserta seluruh logistik dan Run Sheet-nya? Tugas yang tertaut ke acara ini juga akan dihapus.</p>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-secondary" onclick="closeModal()">Batal</button>
+          <button class="btn btn-danger" onclick="deleteEventNow('${ev.id}')">Ya, Hapus</button>
+        </div>
+      `);
+    }
+
+    function deleteEventNow(evId) {
+      DB.events = DB.events.filter(e => e.id !== evId);
+      DB.tasks = DB.tasks.filter(t => t.eventId !== evId);
+      saveDB();
+      closeModal();
+      navigate('projects');
+      showToast('Acara dihapus');
+    }
+
+    // --- Modal Tambah/Edit Tugas/Jadwal ---
+    function openTaskModal(taskId = null, preset = {}) {
+      const t = taskId ? DB.tasks.find(x => x.id === taskId) : null;
+      const type = t?.type || preset.type || 'task';
+      const modId = t?.moduleId || preset.moduleId || DB.modules[0]?.id || '';
+      const targetDate = t?.targetDate || preset.targetDate || UI.selectedDate;
+      const evId = t?.eventId || preset.eventId || '';
+
+      openModal(`
+        <div class="modal-head">
+          <div class="modal-title">${t ? 'Edit Tugas / Jadwal' : 'Tambah Tugas / Jadwal'}</div>
+          <button class="btn btn-ghost btn-sm" onclick="closeModal()">Tutup</button>
+        </div>
+        <form onsubmit="saveTaskForm(event, '${t ? t.id : ''}')">
+          <div class="modal-body">
+            <div class="form-group">
+              <label class="form-label">Judul *</label>
+              <input class="form-control" name="title" required value="${esc(t?.title || '')}" placeholder="Apa yang perlu dikerjakan?">
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Modul / Divisi *</label>
+                <select class="form-control" name="moduleId">
+                  ${DB.modules.map(m => `<option value="${m.id}" ${modId===m.id?'selected':''}>${esc(m.name)}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Tipe Item *</label>
+                <select class="form-control" name="type" onchange="document.getElementById('timeFields').style.display=this.value==='schedule'?'grid':'none'">
+                  <option value="task" ${type==='task'?'selected':''}>Tugas Fleksibel</option>
+                  <option value="schedule" ${type==='schedule'?'selected':''}>Jadwal Berjam</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Tanggal Target *</label>
+              <input type="date" class="form-control" name="targetDate" required value="${targetDate}">
+            </div>
+            <div class="form-row" id="timeFields" style="display:${type==='schedule'?'grid':'none'};">
+              <div class="form-group">
+                <label class="form-label">Jam Mulai</label>
+                <input type="time" class="form-control" name="startTime" value="${t?.startTime || '09:00'}">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Jam Selesai</label>
+                <input type="time" class="form-control" name="endTime" value="${t?.endTime || ''}">
+              </div>
+            </div>
+
+            <details class="advanced-panel" ${t ? 'open' : ''}>
+              <summary>Detail Lanjutan (Opsional)</summary>
+              <div class="advanced-body">
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="form-label">Tenggat Keras</label>
+                    <input type="date" class="form-control" name="hardDeadline" value="${t?.hardDeadline || ''}">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Status Alur</label>
+                    <select class="form-control" name="status">
+                      ${TASK_STATUSES.map(st => `<option value="${st}" ${(t?.status||'Antrean')===st?'selected':''}>${st}</option>`).join('')}
+                    </select>
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="form-label">PIC / Pihak Terkait</label>
+                    <input class="form-control" name="pic" value="${esc(t?.pic || '')}" placeholder="Nama rekan / instansi">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Tag / Atribut Modul</label>
+                    <input class="form-control" name="tag" value="${esc(t?.tag || '')}" placeholder="CMYK, Lantai 3, Transkrip">
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="form-label">Tautkan ke Acara</label>
+                    <select class="form-control" name="eventId">
+                      <option value="">-- Tugas Mandiri --</option>
+                      ${DB.events.map(e => `<option value="${e.id}" ${evId===e.id?'selected':''}>${esc(e.title)}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Fase Acara</label>
+                    <select class="form-control" name="phase">
+                      <option value="">-</option>
+                      ${['Pra-Acara','Hari-H','Pasca-Acara'].map(p => `<option value="${p}" ${(t?.phase||preset.phase||'')===p?'selected':''}>${p}</option>`).join('')}
+                    </select>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Tautan Cepat (URL)</label>
+                  <input type="url" class="form-control" name="url" value="${esc(t?.url || '')}" placeholder="https://...">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Catatan</label>
+                  <textarea class="form-control" name="notes" rows="2">${esc(t?.notes || '')}</textarea>
+                </div>
+                <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+                  <input type="checkbox" name="isPriority" ${(t?.isPriority || preset.isPriority) ? 'checked' : ''}>
+                  Tandai sebagai Prioritas Hari Ini
+                </label>
+              </div>
+            </details>
+          </div>
+          <div class="modal-foot">
+            ${t ? `<button type="button" class="btn btn-danger" style="margin-right:auto;" onclick="deleteTaskNow('${t.id}')">Hapus</button>` : ''}
+            <button type="button" class="btn btn-secondary" onclick="closeModal()">Batal</button>
+            <button type="submit" class="btn btn-primary">Simpan</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveTaskForm(e, taskId) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const status = fd.get('status') || 'Antrean';
+      const data = {
+        title: fd.get('title').trim(),
+        moduleId: fd.get('moduleId'),
+        type: fd.get('type'),
+        targetDate: fd.get('targetDate'),
+        startTime: fd.get('type') === 'schedule' ? fd.get('startTime') : '',
+        endTime: fd.get('type') === 'schedule' ? fd.get('endTime') : '',
+        hardDeadline: fd.get('hardDeadline'),
+        status,
+        pic: fd.get('pic').trim(),
+        tag: fd.get('tag').trim(),
+        eventId: fd.get('eventId'),
+        phase: fd.get('phase'),
+        url: fd.get('url').trim(),
+        notes: fd.get('notes').trim(),
+        isPriority: !!fd.get('isPriority')
+      };
+
+      if (taskId) {
+        const t = DB.tasks.find(x => x.id === taskId);
+        if (t) {
+          if (status === 'Menunggu Pihak Lain' && t.status !== 'Menunggu Pihak Lain') data.waitingSince = todayYMD();
+          else if (status !== 'Menunggu Pihak Lain') data.waitingSince = '';
+          Object.assign(t, data);
+        }
+      } else {
+        DB.tasks.push({
+          id: uid('tsk'),
+          ...data,
+          waitingSince: status === 'Menunggu Pihak Lain' ? todayYMD() : '',
+          createdAt: todayYMD()
+        });
+      }
+      saveDB();
+      closeModal();
+      renderAll();
+      showToast('Tugas disimpan');
+    }
+
+    function deleteTaskNow(id) {
+      DB.tasks = DB.tasks.filter(t => t.id !== id);
+      saveDB();
+      closeModal();
+      renderAll();
+      showToast('Tugas dihapus');
+    }
+
+    // --- Modal Logistik (Dengan Pilihan Cepat + Isi Sendiri) ---
+    function openLogisticsModal(evId, logId = null, focusCustom = false) {
+      const ev = DB.events.find(e => e.id === evId);
+      if (!ev) return;
+      const item = logId ? (ev.logistics || []).find(l => l.id === logId) : null;
+      const dur = getEventDaysCount(ev);
+      const dayScopes = ['Semua Hari', ...Array.from({ length: dur }, (_, i) => `Hari ${i + 1}`)];
+      const allStatuses = [...DEFAULT_LOGISTICS_STATUSES, ...DB.customLogisticsStatuses];
+
+      openModal(`
+        <div class="modal-head">
+          <div class="modal-title">${item ? 'Edit Kebutuhan Logistik' : 'Tambah Kebutuhan Logistik'}</div>
+          <button class="btn btn-ghost btn-sm" onclick="closeModal()">Tutup</button>
+        </div>
+        <form onsubmit="saveLogisticsForm(event, '${ev.id}', '${item ? item.id : ''}')">
+          <div class="modal-body">
+            <div class="form-group">
+              <label class="form-label">Nama Kebutuhan *</label>
+              <input class="form-control" name="name" required value="${esc(item?.name || '')}" placeholder="Misal: Proyektor, Konsumsi, Kabel Roll">
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Kategori</label>
+                <select class="form-control" name="category">
+                  ${LOGISTICS_CATEGORIES.map(c => `<option value="${c}" ${(item?.category||'Alat/Inventaris')===c?'selected':''}>${c}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Cakupan Hari</label>
+                <select class="form-control" name="dayScope">
+                  ${dayScopes.map(ds => `<option value="${ds}" ${(item?.dayScope||'Semua Hari')===ds?'selected':''}>${ds}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Jumlah / Catatan</label>
+                <input class="form-control" name="qty" value="${esc(item?.qty || '')}" placeholder="2 unit / 100 pax">
+              </div>
+              <div class="form-group">
+                <label class="form-label">PIC</label>
+                <input class="form-control" name="pic" value="${esc(item?.pic || '')}" placeholder="Nama penanggung jawab">
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Status (Pilihan Cepat + Isi Sendiri)</label>
+              <select class="form-control" name="statusSelect" id="logStatusSelect" onchange="document.getElementById('customStatusWrap').style.display=this.value==='__custom__'?'flex':'none'">
+                ${allStatuses.map(st => `<option value="${esc(st)}" ${!focusCustom && (item?.status||'Belum')===st?'selected':''}>${esc(st)}</option>`).join('')}
+                <option value="__custom__" ${focusCustom ? 'selected' : ''}>+ Isi sendiri...</option>
+              </select>
+            </div>
+            <div class="form-group" id="customStatusWrap" style="display:${focusCustom ? 'flex' : 'none'};">
+              <label class="form-label">Ketik Status Baru (Otomatis tersimpan ke pilihan cepat)</label>
+              <input class="form-control" name="customStatus" id="customStatusInput" placeholder="Misal: Pinjam Lt. 3, Dibawa PIC A, Sudah dipesan">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Tautan File / Vendor (Opsional)</label>
+              <input type="url" class="form-control" name="url" value="${esc(item?.url || '')}" placeholder="https://...">
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;">
+              <input type="checkbox" name="done" ${item?.done ? 'checked' : ''} style="width:16px;height:16px;">
+              Tandai Tuntas (dihitung ke persentase kesiapan)
+            </label>
+          </div>
+          <div class="modal-foot">
+            ${item ? `<button type="button" class="btn btn-danger" style="margin-right:auto;" onclick="deleteLogisticsItem('${ev.id}','${item.id}')">Hapus</button>` : ''}
+            <button type="button" class="btn btn-secondary" onclick="closeModal()">Batal</button>
+            <button type="submit" class="btn btn-primary">Simpan</button>
+          </div>
+        </form>
+      `);
+      if (focusCustom) setTimeout(() => document.getElementById('customStatusInput')?.focus(), 50);
+    }
+
+    function saveLogisticsForm(e, evId, logId) {
+      e.preventDefault();
+      const ev = DB.events.find(x => x.id === evId);
+      if (!ev) return;
+      if (!ev.logistics) ev.logistics = [];
+
+      const fd = new FormData(e.target);
+      let status = fd.get('statusSelect');
+      if (status === '__custom__') {
+        const custom = (fd.get('customStatus') || '').trim();
+        status = custom || 'Proses';
+        if (custom && !DEFAULT_LOGISTICS_STATUSES.includes(custom) && !DB.customLogisticsStatuses.includes(custom)) {
+          DB.customLogisticsStatuses.push(custom);
+        }
+      }
+
+      const data = {
+        name: fd.get('name').trim(),
+        category: fd.get('category'),
+        dayScope: fd.get('dayScope'),
+        qty: fd.get('qty').trim(),
+        pic: fd.get('pic').trim(),
+        url: fd.get('url').trim(),
+        status,
+        done: !!fd.get('done')
+      };
+
+      if (logId) {
+        const item = ev.logistics.find(l => l.id === logId);
+        if (item) Object.assign(item, data);
+      } else {
+        ev.logistics.push({ id: uid('log'), ...data });
+      }
+      saveDB();
+      closeModal();
+      renderAll();
+      showToast('Kebutuhan logistik disimpan');
+    }
+
+    function deleteLogisticsItem(evId, logId) {
+      const ev = DB.events.find(e => e.id === evId);
+      if (ev) { ev.logistics = (ev.logistics||[]).filter(l => l.id !== logId); saveDB(); closeModal(); renderAll(); }
+    }
+
+    // --- Modal Run Sheet Row ---
+    function openRunSheetModal(evId, day, rowId = null) {
+      const ev = DB.events.find(e => e.id === evId);
+      if (!ev) return;
+      const row = rowId ? ((ev.runsheet && ev.runsheet[day]) || []).find(r => r.id === rowId) : null;
+      openModal(`
+        <div class="modal-head">
+          <div class="modal-title">${row ? 'Edit Baris Run Sheet' : 'Tambah Baris Run Sheet'} (Hari ${day})</div>
+          <button class="btn btn-ghost btn-sm" onclick="closeModal()">Tutup</button>
+        </div>
+        <form onsubmit="saveRunSheetForm(event, '${ev.id}', ${day}, '${row ? row.id : ''}')">
+          <div class="modal-body">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Jam *</label>
+                <input type="time" class="form-control" name="time" required value="${row?.time || '08:00'}">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Pos / PIC</label>
+                <input class="form-control" name="posPic" value="${esc(row?.posPic || '')}" placeholder="Teknis / Nama PIC">
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Aktivitas *</label>
+              <input class="form-control" name="activity" required value="${esc(row?.activity || '')}" placeholder="Kegiatan pada jam tersebut">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Catatan Plan B (Kontingensi)</label>
+              <textarea class="form-control" name="planB" rows="2" placeholder="Langkah cadangan jika terjadi kendala di lapangan">${esc(row?.planB || '')}</textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Kontak Cepat</label>
+              <input class="form-control" name="contact" value="${esc(row?.contact || '')}" placeholder="Nomor HP / HT">
+            </div>
+          </div>
+          <div class="modal-foot">
+            ${row ? `<button type="button" class="btn btn-danger" style="margin-right:auto;" onclick="deleteRunSheetRow('${ev.id}',${day},'${row.id}')">Hapus</button>` : ''}
+            <button type="button" class="btn btn-secondary" onclick="closeModal()">Batal</button>
+            <button type="submit" class="btn btn-primary">Simpan</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveRunSheetForm(e, evId, day, rowId) {
+      e.preventDefault();
+      const ev = DB.events.find(x => x.id === evId);
+      if (!ev) return;
+      if (!ev.runsheet) ev.runsheet = {};
+      if (!ev.runsheet[day]) ev.runsheet[day] = [];
+      const fd = new FormData(e.target);
+      const data = {
+        time: fd.get('time'),
+        posPic: fd.get('posPic').trim(),
+        activity: fd.get('activity').trim(),
+        planB: fd.get('planB').trim(),
+        contact: fd.get('contact').trim()
+      };
+      if (rowId) {
+        const row = ev.runsheet[day].find(r => r.id === rowId);
+        if (row) Object.assign(row, data);
+      } else {
+        ev.runsheet[day].push({ id: uid('rs'), ...data, done: false });
+      }
+      saveDB();
+      closeModal();
+      renderAll();
+    }
+
+    function deleteRunSheetRow(evId, day, rowId) {
+      const ev = DB.events.find(e => e.id === evId);
+      if (ev && ev.runsheet && ev.runsheet[day]) {
+        ev.runsheet[day] = ev.runsheet[day].filter(r => r.id !== rowId);
+        saveDB(); closeModal(); renderAll();
+      }
+    }
+
+    // --- Modal Kontak & Tautan Acara ---
+    function openContactModal(evId) {
+      openModal(`
+        <div class="modal-head"><div class="modal-title">Tambah Kontak PIC / Vendor</div></div>
+        <form onsubmit="saveContactForm(event, '${evId}')">
+          <div class="modal-body">
+            <div class="form-group"><label class="form-label">Nama *</label><input class="form-control" name="name" required></div>
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">Pos / Peran</label><input class="form-control" name="role" placeholder="Konsumsi / Teknis"></div>
+              <div class="form-group"><label class="form-label">Nomor / Kontak</label><input class="form-control" name="phone" placeholder="0812-..."></div>
+            </div>
+            <div class="form-group"><label class="form-label">Catatan</label><input class="form-control" name="notes"></div>
+          </div>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-secondary" onclick="closeModal()">Batal</button>
+            <button type="submit" class="btn btn-primary">Simpan</button>
+          </div>
+        </form>
+      `);
+    }
+    function saveContactForm(e, evId) {
+      e.preventDefault();
+      const ev = DB.events.find(x => x.id === evId);
+      if (!ev) return;
+      const fd = new FormData(e.target);
+      if (!ev.contacts) ev.contacts = [];
+      ev.contacts.push({ id: uid('ct'), name: fd.get('name').trim(), role: fd.get('role').trim(), phone: fd.get('phone').trim(), notes: fd.get('notes').trim() });
+      saveDB(); closeModal(); renderAll();
+    }
+
+    function openLinkModal(evId) {
+      openModal(`
+        <div class="modal-head"><div class="modal-title">Tambah Tautan File Cepat</div></div>
+        <form onsubmit="saveLinkForm(event, '${evId}')">
+          <div class="modal-body">
+            <div class="form-group"><label class="form-label">Judul Tautan *</label><input class="form-control" name="title" required placeholder="Google Drive / Canva / Sheets"></div>
+            <div class="form-group"><label class="form-label">URL *</label><input type="url" class="form-control" name="url" required placeholder="https://..."></div>
+          </div>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-secondary" onclick="closeModal()">Batal</button>
+            <button type="submit" class="btn btn-primary">Simpan</button>
+          </div>
+        </form>
+      `);
+    }
+    function saveLinkForm(e, evId) {
+      e.preventDefault();
+      const ev = DB.events.find(x => x.id === evId);
+      if (!ev) return;
+      const fd = new FormData(e.target);
+      if (!ev.links) ev.links = [];
+      ev.links.push({ id: uid('lnk'), title: fd.get('title').trim(), url: fd.get('url').trim() });
+      saveDB(); closeModal(); renderAll();
+    }
+
+    // --- Modal Kelola Modul (Tambah/Edit/Hapus dengan Pengaman Data) ---
+    function openModulesModal() {
+      openModal(`
+        <div class="modal-head">
+          <div class="modal-title">Kelola Modul / Divisi</div>
+          <button class="btn btn-ghost btn-sm" onclick="closeModal()">Tutup</button>
+        </div>
+        <div class="modal-body">
+          <div class="item-list">
+            ${DB.modules.map(m => `
+              <div class="item-row" style="align-items:center;">
+                <input type="color" value="${m.color}" onchange="updateModuleField('${m.id}','color',this.value)" style="width:32px;height:32px;border:none;background:none;cursor:pointer;">
+                <input class="form-control" value="${esc(m.name)}" onchange="updateModuleField('${m.id}','name',this.value)" style="flex:1;">
+                <input class="form-control" value="${esc(m.code)}" onchange="updateModuleField('${m.id}','code',this.value)" style="width:74px;text-transform:uppercase;">
+                <button class="btn btn-danger btn-sm" onclick="promptDeleteModule('${m.id}')">Hapus</button>
+              </div>
+            `).join('')}
+          </div>
+          <hr style="border:none;border-top:1px solid var(--border);margin:6px 0;">
+          <form onsubmit="addModuleForm(event)" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
+            <div class="form-group" style="flex:1;min-width:140px;">
+              <label class="form-label">Nama Modul Baru</label>
+              <input class="form-control" name="name" required placeholder="Misal: Humas / Riset">
+            </div>
+            <div class="form-group" style="width:80px;">
+              <label class="form-label">Kode</label>
+              <input class="form-control" name="code" required maxlength="5" placeholder="HMS">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Warna</label>
+              <input type="color" name="color" value="#059669" style="width:38px;height:38px;border:1px solid var(--border);border-radius:6px;">
+            </div>
+            <button type="submit" class="btn btn-primary">Tambah</button>
+          </form>
+        </div>
+      `);
+    }
+
+    function updateModuleField(id, field, val) {
+      const m = DB.modules.find(x => x.id === id);
+      if (m && val.trim()) {
+        m[field] = field === 'code' ? val.trim().toUpperCase() : val.trim();
+        saveDB();
+        renderAll();
+      }
+    }
+
+    function addModuleForm(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      DB.modules.push({ id: uid('mod'), name: fd.get('name').trim(), code: fd.get('code').trim().toUpperCase(), color: fd.get('color') });
+      saveDB();
+      renderAll();
+      openModulesModal();
+      showToast('Modul baru ditambahkan');
+    }
+
+    function promptDeleteModule(modId) {
+      const mod = DB.modules.find(m => m.id === modId);
+      if (!mod) return;
+      const usedCount = DB.events.filter(e => e.moduleId === modId).length + DB.tasks.filter(t => t.moduleId === modId).length;
+      const others = DB.modules.filter(m => m.id !== modId);
+
+      if (usedCount === 0 && others.length > 0) {
+        DB.modules = others;
+        if (UI.projectModuleFilter === modId) UI.projectModuleFilter = 'all';
+        saveDB(); renderAll(); openModulesModal();
+        showToast('Modul dihapus');
+        return;
+      }
+
+      openModal(`
+        <div class="modal-head"><div class="modal-title">Pindahkan Data Sebelum Menghapus Modul</div></div>
+        <form onsubmit="confirmDeleteModule(event, '${modId}')">
+          <div class="modal-body">
+            <p>Modul <strong>${esc(mod.name)}</strong> masih memiliki <strong>${usedCount}</strong> acara/tugas. Pilih modul tujuan agar data tetap aman:</p>
+            <div class="form-group">
+              <label class="form-label">Pindahkan semua data ke:</label>
+              <select class="form-control" name="targetMod">
+                ${others.map(m => `<option value="${m.id}">${esc(m.name)} (${esc(m.code)})</option>`).join('')}
+                <option value="__umum__">Buat / Pindahkan ke Modul "Umum"</option>
+              </select>
+            </div>
+          </div>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-secondary" onclick="openModulesModal()">Batal</button>
+            <button type="submit" class="btn btn-danger">Pindahkan &amp; Hapus</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function confirmDeleteModule(e, modId) {
+      e.preventDefault();
+      let target = new FormData(e.target).get('targetMod');
+      if (target === '__umum__') {
+        let umum = DB.modules.find(m => m.id === 'mod_umum');
+        if (!umum) {
+          umum = { id: 'mod_umum', name: 'Umum', code: 'UMM', color: '#64748b' };
+          DB.modules.push(umum);
+        }
+        target = umum.id;
+      }
+      DB.events.forEach(ev => { if (ev.moduleId === modId) ev.moduleId = target; });
+      DB.tasks.forEach(t => { if (t.moduleId === modId) t.moduleId = target; });
+      DB.modules = DB.modules.filter(m => m.id !== modId);
+      if (UI.projectModuleFilter === modId) UI.projectModuleFilter = 'all';
+      saveDB();
+      renderAll();
+      openModulesModal();
+      showToast('Data dipindahkan & modul dihapus');
+    }
+
+    // --- Modal Data & Cadangan (JSON / CSV / Reset) ---
+    function openDataModal() {
+      openModal(`
+        <div class="modal-head">
+          <div class="modal-title">Data &amp; Cadangan Offline</div>
+          <button class="btn btn-ghost btn-sm" onclick="closeModal()">Tutup</button>
+        </div>
+        <div class="modal-body">
+          <p style="font-size:13px;color:var(--text-muted);">Semua data tersimpan otomatis di perangkat ini (localStorage). Lakukan ekspor JSON berkala untuk cadangan atau pindah perangkat.</p>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <button class="btn btn-primary" onclick="exportJSON()">Ekspor Cadangan Penuh (JSON)</button>
+            <label class="btn btn-secondary" style="cursor:pointer;">
+              Impor Cadangan (JSON)
+              <input type="file" accept=".json" style="display:none;" onchange="importJSON(event)">
+            </label>
+            <button class="btn btn-secondary" onclick="exportCSV()">Ekspor Tabel Tugas &amp; Acara (CSV Excel)</button>
+            <hr style="border:none;border-top:1px solid var(--border);margin:6px 0;">
+            <button class="btn btn-danger" onclick="confirmClearAll()">Kosongkan Data Contoh / Mulai Bersih</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(DB, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `kendali-pm-cadangan-${todayYMD()}.json`;
+      a.click();
+      showToast('File JSON berhasil diunduh');
+    }
+
+    function importJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!Array.isArray(parsed.events) || !Array.isArray(parsed.tasks)) throw new Error();
+          DB = parsed;
+          if (!DB.modules || !DB.modules.length) DB.modules = createDefaultModules();
+          if (!DB.customLogisticsStatuses) DB.customLogisticsStatuses = [];
+          saveDB();
+          applyTheme();
+          closeModal();
+          navigate('today');
+          showToast('Data berhasil dipulihkan');
+        } catch (err) {
+          showToast('Format file JSON tidak valid');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function exportCSV() {
+      const rows = [['Tipe','Judul','Modul','Tanggal Target/Mulai','Tanggal Selesai/Tenggat','Status','PIC','Tag/Lokasi']];
+      DB.events.forEach(ev => {
+        rows.push(['Acara', ev.title, getModule(ev.moduleId).name, ev.startDate, ev.endDate || ev.startDate, getEventCountdown(ev).label, '', ev.location || '']);
+      });
+      DB.tasks.forEach(t => {
+        rows.push([t.type==='schedule'?'Jadwal':'Tugas', t.title, getModule(t.moduleId).name, t.targetDate, t.hardDeadline || '', t.status, t.pic || '', t.tag || '']);
+      });
+      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `kendali-pm-laporan-${todayYMD()}.csv`;
+      a.click();
+      showToast('File CSV berhasil diunduh');
+    }
+
+    function confirmClearAll() {
+      openModal(`
+        <div class="modal-head"><div class="modal-title">Mulai Bersih?</div></div>
+        <div class="modal-body">
+          <p>Seluruh acara dan tugas saat ini akan dikosongkan (5 modul bawaan tetap dipertahankan). Pastikan kamu sudah mengekspor cadangan jika masih diperlukan.</p>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-secondary" onclick="closeModal()">Batal</button>
+          <button class="btn btn-danger" onclick="clearAllDataNow()">Ya, Kosongkan</button>
+        </div>
+      `);
+    }
+
+    function clearAllDataNow() {
+      DB.events = [];
+      DB.tasks = [];
+      DB.customLogisticsStatuses = [];
+      saveDB();
+      closeModal();
+      navigate('today');
+      showToast('Data dikosongkan. Siap mulai bersih!');
+    }
+
+    /* ==========================================================================
+       12. PENCARIAN GLOBAL INSTAN
+       ========================================================================== */
+    const searchInput = document.getElementById('globalSearchInput');
+    const searchResults = document.getElementById('globalSearchResults');
+
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim().toLowerCase();
+      if (!q) { searchResults.classList.remove('open'); return; }
+      const hits = [];
+
+      DB.events.forEach(ev => {
+        if ((ev.title + ' ' + (ev.location||'')).toLowerCase().includes(q)) {
+          hits.push({ type: 'Acara', title: ev.title, meta: `${formatIndoDate(ev.startDate)} · ${getModule(ev.moduleId).name}`, action: () => openEventDetail(ev.id) });
+        }
+        (ev.logistics || []).forEach(l => {
+          if ((l.name + ' ' + (l.pic||'') + ' ' + (l.status||'')).toLowerCase().includes(q)) {
+            hits.push({ type: 'Logistik', title: l.name, meta: `${ev.title} · Status: ${l.status}`, action: () => openEventDetail(ev.id, 'logistics') });
+          }
+        });
+      });
+
+      DB.tasks.forEach(t => {
+        if ((t.title + ' ' + (t.pic||'') + ' ' + (t.tag||'')).toLowerCase().includes(q)) {
+          hits.push({ type: 'Tugas', title: t.title, meta: `${t.status} · PIC: ${t.pic || '-'} · ${formatShortDate(t.targetDate)}`, action: () => openTaskModal(t.id) });
+        }
+      });
+
+      if (!hits.length) {
+        searchResults.innerHTML = `<div class="search-item"><div class="search-item-meta">Tidak ditemukan hasil untuk "${esc(q)}"</div></div>`;
+      } else {
+        window._searchHits = hits.slice(0, 12);
+        searchResults.innerHTML = window._searchHits.map((h, i) => `
+          <div class="search-item" onclick="runSearchHit(${i})">
+            <div class="search-item-type">${h.type}</div>
+            <div class="search-item-title">${esc(h.title)}</div>
+            <div class="search-item-meta">${esc(h.meta)}</div>
+          </div>
+        `).join('');
+      }
+      searchResults.classList.add('open');
+    });
+
+    function runSearchHit(i) {
+      searchResults.classList.remove('open');
+      searchInput.value = '';
+      if (window._searchHits && window._searchHits[i]) window._searchHits[i].action();
+    }
+
+    document.addEventListener('click', e => {
+      if (!e.target.closest('.search-box')) searchResults.classList.remove('open');
+    });
+
+    /* ==========================================================================
+       13. INISIALISASI
+       ========================================================================== */
+    applyTheme();
+    renderAll();
+  </script>
+</body>
+</html>
