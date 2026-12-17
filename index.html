@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-  <title>Bodhi — PM</title>
+  <title>Bodhi — Sistem PM, Jadwal &amp; Run Sheet Lapangan</title>
   <!-- Font Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2191,9 +2191,16 @@
       STATE.session = null;
       STATE.userRole = null;
       STATE.roles = [];
+      if (UI.tab === 'manage' || UI.tab === 'horizon' || UI.tab === 'projects') {
+        UI.tab = 'today';
+      }
       closeModal();
+      renderAll();
+      try { window.scrollTo(0, 0); } catch (e) {}
       showToast('Anda telah keluar.');
-      await fetchAllData(false);
+      if (sb && STATE.settings.public_read) {
+        fetchAllData(true).catch(() => {});
+      }
     }
 
     // --- Modal Tambah/Edit Acara ---
@@ -2278,9 +2285,13 @@
       if (evId) {
         const { error } = await sb.from('events').update(payload).eq('id', evId);
         if (error) { showToast(friendlyError(error), 'error'); return; }
+        const idx = STATE.events.findIndex(x => x.id === evId);
+        if (idx >= 0) STATE.events[idx] = { ...STATE.events[idx], ...payload };
+        saveCache();
         closeModal();
-        await fetchAllData(true);
+        renderAll();
         showToast('Acara diperbarui', 'success');
+        fetchAllData(true).catch(() => {});
       } else {
         const newId = uid('ev');
         const autoTpl = Boolean(fd.get('autoTemplate'));
@@ -2291,13 +2302,36 @@
             { id: uid('rs'), time: '09:00', activity: 'Sesi Utama dimulai', posPic: 'Acara / MC', planB: 'Isi pengantar singkat bila pembicara tertunda.', contact: '', done: false }
           ]
         } : {};
-        const { error } = await sb.from('events').insert({ id: newId, ...payload, pics: [], links: [], logistics: [], runsheet });
+        const newEventRecord = { id: newId, ...payload, pics: [], links: [], logistics: [], runsheet };
+        const { error } = await sb.from('events').insert(newEventRecord);
         if (error) { showToast(friendlyError(error), 'error'); return; }
+        STATE.events.push(newEventRecord);
+        if (autoTpl) {
+          const end = newEventRecord.end_date || newEventRecord.start_date;
+          const tpl = [
+            { offset: -30, title: 'Kunci konsep, lokasi, & desain publikasi', phase: 'Pra-Acara', tag: 'Konsep' },
+            { offset: -14, title: 'Konfirmasi jumlah peserta, konsumsi, & pembagian PIC', phase: 'Pra-Acara', tag: 'Konsumsi' },
+            { offset: -7,  title: 'Finalisasi cetakan, perlengkapan, & skema parkir', phase: 'Pra-Acara', tag: 'Logistik' },
+            { offset: -3,  title: 'Gladi teknis, cek proyektor, audio, & OBS', phase: 'Pra-Acara', tag: 'Teknis' },
+            { offset: -1,  title: 'Pengecekan akhir ruangan & finalisasi Run Sheet', phase: 'Pra-Acara', tag: 'Final' },
+            { offset: 3,   title: 'Pengembalian inventaris, arsip dokumentasi, & evaluasi', phase: 'Pasca-Acara', tag: 'Evaluasi', fromEnd: true }
+          ];
+          const tplRows = tpl.map(item => {
+            const dt = addDays(item.fromEnd ? end : newEventRecord.start_date, item.offset);
+            return {
+              id: uid('tsk'), module_id: newEventRecord.module_id, event_id: newId, title: item.title,
+              item_type: 'task', target_date: dt, hard_deadline: item.offset < 0 ? dt : '',
+              time_slot: '', status: 'Antrean', pic: '', tag: item.tag, link: '', notes: '', phase: item.phase, done: false
+            };
+          });
+          const { error: tplErr } = await sb.from('tasks').insert(tplRows);
+          if (!tplErr) STATE.tasks.push(...tplRows);
+        }
+        saveCache();
         closeModal();
-        await fetchAllData(true);
-        if (autoTpl) await applyEOTemplate(newId);
         openEventDetail(newId);
         showToast('Acara baru dibuat', 'success');
+        fetchAllData(true).catch(() => {});
       }
     }
 
@@ -2308,9 +2342,12 @@
         if (!sb) return;
         const { error } = await sb.from('events').delete().eq('id', evId);
         if (error) { showToast(friendlyError(error), 'error'); return; }
-        await fetchAllData(true);
+        STATE.events = STATE.events.filter(e => e.id !== evId);
+        STATE.tasks = STATE.tasks.filter(t => t.event_id !== evId);
+        saveCache();
         setTab('projects');
         showToast('Acara dihapus', 'success');
+        fetchAllData(true).catch(() => {});
       });
     }
 
@@ -2442,18 +2479,29 @@
         ? await sb.from('tasks').update(payload).eq('id', taskId)
         : await sb.from('tasks').insert({ id: uid('tsk'), ...payload });
       if (res.error) { showToast(friendlyError(res.error), 'error'); return; }
+      if (taskId) {
+        const idx = STATE.tasks.findIndex(x => x.id === taskId);
+        if (idx >= 0) STATE.tasks[idx] = { ...STATE.tasks[idx], ...payload };
+      } else {
+        STATE.tasks.push({ id: uid('tsk'), ...payload });
+      }
+      saveCache();
       closeModal();
-      await fetchAllData(true);
+      renderAll();
       showToast('Tugas disimpan ke Cloud', 'success');
+      fetchAllData(true).catch(() => {});
     }
 
     async function deleteTaskNow(id) {
       if (!sb) return;
       const { error } = await sb.from('tasks').delete().eq('id', id);
       if (error) { showToast(friendlyError(error), 'error'); return; }
+      STATE.tasks = STATE.tasks.filter(t => t.id !== id);
+      saveCache();
       closeModal();
-      await fetchAllData(true);
+      renderAll();
       showToast('Tugas dihapus', 'success');
+      fetchAllData(true).catch(() => {});
     }
 
     // --- Modal Logistik ---
@@ -2792,9 +2840,25 @@
         ? await sb.from('user_roles').update(payload).eq('id', roleId)
         : await sb.from('user_roles').upsert(payload, { onConflict: 'email' });
       if (res.error) { showToast(friendlyError(res.error), 'error'); return; }
+      if (roleId) {
+        const idx = STATE.roles.findIndex(x => x.id === roleId);
+        if (idx >= 0) STATE.roles[idx] = { ...STATE.roles[idx], ...payload };
+        if (STATE.userRole && STATE.userRole.id === roleId) {
+          STATE.userRole = { ...STATE.userRole, ...payload };
+        }
+      } else {
+        const existingIdx = STATE.roles.findIndex(x => String(x.email || '').toLowerCase() === email);
+        const nextRow = existingIdx >= 0 ? { ...STATE.roles[existingIdx], ...payload } : { id: uid('role'), ...payload };
+        if (existingIdx >= 0) STATE.roles[existingIdx] = nextRow;
+        else STATE.roles.push(nextRow);
+        if (STATE.session?.user?.email && String(STATE.session.user.email).toLowerCase() === email) {
+          STATE.userRole = nextRow;
+        }
+      }
       closeModal();
-      await fetchAllData(true);
+      renderAll();
       showToast('Hak akses tim diperbarui', 'success');
+      fetchAllData(true).catch(() => {});
     }
 
     function confirmDeleteRole(id) {
@@ -2803,8 +2867,10 @@
         if (!sb) return;
         const { error } = await sb.from('user_roles').delete().eq('id', id);
         if (error) { showToast(friendlyError(error), 'error'); return; }
-        await fetchAllData(true);
+        STATE.roles = STATE.roles.filter(r => r.id !== id);
+        renderAll();
         showToast('Anggota dihapus', 'success');
+        fetchAllData(true).catch(() => {});
       });
     }
 
@@ -2845,9 +2911,17 @@
         ? await sb.from('modules').update(payload).eq('id', modId)
         : await sb.from('modules').insert({ id: uid('mod'), sort_order: STATE.modules.length + 1, ...payload });
       if (res.error) { showToast(friendlyError(res.error), 'error'); return; }
+      if (modId) {
+        const idx = STATE.modules.findIndex(x => x.id === modId);
+        if (idx >= 0) STATE.modules[idx] = { ...STATE.modules[idx], ...payload };
+      } else {
+        STATE.modules.push({ id: uid('mod'), sort_order: STATE.modules.length + 1, ...payload });
+      }
+      saveCache();
       closeModal();
-      await fetchAllData(true);
+      renderAll();
       showToast('Modul disimpan', 'success');
+      fetchAllData(true).catch(() => {});
     }
 
     function confirmDeleteModule(id) {
@@ -2856,8 +2930,11 @@
         if (!sb) return;
         const { error } = await sb.from('modules').delete().eq('id', id);
         if (error) { showToast(friendlyError(error, 'Modul masih digunakan oleh acara atau tugas.'), 'error'); return; }
-        await fetchAllData(true);
+        STATE.modules = STATE.modules.filter(x => x.id !== id);
+        saveCache();
+        renderAll();
         showToast('Modul dihapus', 'success');
+        fetchAllData(true).catch(() => {});
       });
     }
 
@@ -2918,16 +2995,14 @@
     async function persistReminders(nextList, msg = 'Pengingat diperbarui') {
       STATE.settings.reminders = nextList;
       saveCache();
+      renderAll();
       if (sb) {
         const { error } = await sb.from('app_settings').update({ reminders: nextList }).eq('id', 1);
         if (error) {
           showToast('Tersimpan lokal (pastikan kolom jsonb "reminders" ada di tabel app_settings Supabase jika ingin sinkron cloud)', 'warning');
-          renderAll();
           return;
         }
-        await fetchAllData(true);
-      } else {
-        renderAll();
+        fetchAllData(true).catch(() => {});
       }
       showToast(msg, 'success');
     }
