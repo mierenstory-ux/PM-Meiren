@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-  <title>Bodhi — Sistem PM, Jadwal &amp; Run Sheet Lapangan</title>
+  <title>Bodhi — PM</title>
   <!-- Font Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -422,6 +422,64 @@
       return getEditableModules().length > 0;
     }
 
+    // Pengguna dianggap memiliki role resmi jika sudah login dan terdaftar di tabel user_roles
+    function hasAssignedRole() {
+      return Boolean(STATE.session && STATE.userRole && STATE.userRole.role);
+    }
+
+    // Menentukan modul apa saja yang boleh dilihat pada Proyek & Modul
+    function getViewableModules() {
+      if (isOperator() || getMyRole() === 'viewer') return STATE.modules;
+      if (getMyRole() === 'editor') {
+        const allowed = Array.isArray(STATE.userRole?.allowed_modules) ? STATE.userRole.allowed_modules : [];
+        return STATE.modules.filter(m => allowed.includes(m.id));
+      }
+      return [];
+    }
+
+    // Menentukan cakupan data yang boleh dilihat di Horizon & dibuka detail acaranya
+    // Operator: melihat & mengedit semuanya
+    // Anggota non-Operator yang ditambahkan ke role: hanya melihat & mengakses bidang yang ditetapkan ke role-nya
+    function getHorizonScopedModules() {
+      if (isOperator()) return STATE.modules;
+      if (hasAssignedRole()) {
+        const allowed = Array.isArray(STATE.userRole?.allowed_modules) ? STATE.userRole.allowed_modules : [];
+        return STATE.modules.filter(m => allowed.includes(m.id));
+      }
+      return [];
+    }
+
+    function canViewModuleInHorizon(moduleId) {
+      if (!moduleId) return false;
+      if (isOperator()) return true;
+      if (!hasAssignedRole()) return false;
+      const allowed = Array.isArray(STATE.userRole?.allowed_modules) ? STATE.userRole.allowed_modules : [];
+      return allowed.includes(moduleId);
+    }
+
+    function getHorizonEvents() {
+      if (isOperator()) return STATE.events.slice();
+      if (!hasAssignedRole()) return [];
+      const allowedIds = new Set(getHorizonScopedModules().map(m => m.id));
+      return STATE.events.filter(ev => allowedIds.has(ev.module_id));
+    }
+
+    function getHorizonTasks() {
+      if (isOperator()) return STATE.tasks.slice();
+      if (!hasAssignedRole()) return [];
+      const allowedIds = new Set(getHorizonScopedModules().map(m => m.id));
+      return STATE.tasks.filter(t => allowedIds.has(t.module_id));
+    }
+
+    function getReminders() {
+      const list = Array.isArray(STATE.settings?.reminders) ? STATE.settings.reminders : [];
+      return list.slice().sort((a, b) => String(a.remind_at || '').localeCompare(String(b.remind_at || '')));
+    }
+
+    function canManageReminders() {
+      return isOperator() || (hasAssignedRole() && getEditableModules().length > 0);
+    }
+
     /* =========================================================================
        4. TEMA, CACHE & SINKRONISASI SUPABASE
        ========================================================================= */
@@ -478,7 +536,7 @@
           return;
         }
         const parsed = JSON.parse(raw);
-        if (parsed.settings) STATE.settings = parsed.settings;
+        if (parsed.settings) STATE.settings = { ...STATE.settings, ...parsed.settings, reminders: Array.isArray(parsed.settings.reminders) ? parsed.settings.reminders : [] };
         if (Array.isArray(parsed.modules) && parsed.modules.length) STATE.modules = parsed.modules;
         if (Array.isArray(parsed.events)) STATE.events = parsed.events;
         if (Array.isArray(parsed.tasks)) STATE.tasks = parsed.tasks;
@@ -504,7 +562,8 @@
             public_read: settingsRes.data.public_read !== false,
             custom_statuses: Array.isArray(settingsRes.data.custom_statuses) && settingsRes.data.custom_statuses.length
               ? settingsRes.data.custom_statuses
-              : DEFAULT_LOGISTICS_STATUSES.slice()
+              : DEFAULT_LOGISTICS_STATUSES.slice(),
+            reminders: Array.isArray(settingsRes.data.reminders) ? settingsRes.data.reminders : []
           };
         }
 
@@ -659,6 +718,16 @@
     }
 
     function openEventDetail(eventId, subTab = 'tasks') {
+      const ev = STATE.events.find(e => e.id === eventId);
+      if (!ev) {
+        showToast('Acara tidak ditemukan.', 'warning');
+        return;
+      }
+      // Di Horizon (atau secara umum), hanya Operator atau anggota dengan bidang yang sesuai yang boleh membuka & mengedit acara
+      if (!canViewModuleInHorizon(ev.module_id)) {
+        showToast('Akses ditolak: Anda hanya dapat membuka acara yang termasuk dalam bidang role Anda.', 'warning');
+        return;
+      }
       if (UI.tab !== 'event-detail') UI.prevTab = UI.tab;
       UI.activeEventId = eventId;
       UI.eventSubTab = subTab;
@@ -669,6 +738,11 @@
     }
 
     function openRunSheetFor(eventId, day = 1) {
+      const ev = STATE.events.find(e => e.id === eventId);
+      if (ev && !canViewModuleInHorizon(ev.module_id)) {
+        showToast('Akses ditolak untuk acara di luar bidang role Anda.', 'warning');
+        return;
+      }
       UI.runsheetEventId = eventId;
       UI.runsheetDay = day;
       setTab('runsheet');
@@ -936,34 +1010,119 @@
     }
 
     /* =========================================================================
-       8. TAMPILAN 2: HORIZON WAKTU (MINGGUAN / BULANAN / TAHUNAN)
+       8. TAMPILAN 2: HORIZON WAKTU (MINGGUAN / BULANAN / TAHUNAN) & PENGINGAT
        ========================================================================= */
     function renderHorizonView() {
+      // Hanya Operator atau anggota yang sudah ditambahkan ke role yang boleh melihat Horizon
+      if (!hasAssignedRole()) {
+        return `
+          <div class="max-w-xl mx-auto my-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center shadow-sm space-y-3">
+            <div class="w-11 h-11 rounded-2xl bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 flex items-center justify-center mx-auto font-extrabold text-lg">!</div>
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight">Horizon Terbatas untuk Role Tim</h1>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              Hanya Operator dan anggota yang ditambahkan ke role oleh Operator yang dapat melihat Horizon.
+              ${STATE.session ? 'Akun Anda saat ini belum terdaftar pada role tim.' : 'Silakan masuk menggunakan akun yang sudah didaftarkan.'}
+            </p>
+            <div class="pt-2 flex justify-center gap-2">
+              <button type="button" onclick="openAccountModal()" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">
+                ${STATE.session ? 'Cek Akun' : 'Masuk Akun'}
+              </button>
+              <button type="button" onclick="setTab('today')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Ke Hari Ini</button>
+            </div>
+          </div>
+        `;
+      }
+
+      const scopedMods = getHorizonScopedModules();
+      const scopeDesc = isOperator()
+        ? 'Mode Operator: melihat & mengedit seluruh bidang, acara, dan tugas'
+        : `Mode Role (${esc(getMyRole())}): hanya melihat & mengedit bidang ${scopedMods.map(m => m.code).join(', ') || 'yang ditetapkan'}`;
+
       let html = `
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
           <div>
             <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">Horizon Waktu</h1>
-            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Peta kerja mingguan, kalender bulanan, hingga kepadatan acara tahunan</p>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">${scopeDesc}</p>
           </div>
-          <div class="inline-flex p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 self-start">
-            ${[['weekly','Mingguan'],['monthly','Bulanan'],['yearly','Tahunan']].map(([k, lbl]) => `
-              <button type="button" onclick="UI.horizonMode='${k}';renderAll()" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${UI.horizonMode===k ? 'bg-white dark:bg-slate-900 text-brand-600 dark:text-blue-400 shadow-sm' : 'text-slate-600 dark:text-slate-300'}">${lbl}</button>
-            `).join('')}
+          <div class="flex flex-wrap items-center gap-2">
+            ${canManageReminders() ? `<button type="button" onclick="openReminderModal()" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-sm">+ Pengingat</button>` : ''}
+            <div class="inline-flex p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 self-start">
+              ${[['weekly','Mingguan'],['monthly','Bulanan'],['yearly','Tahunan']].map(([k, lbl]) => `
+                <button type="button" onclick="UI.horizonMode='${k}';renderAll()" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${UI.horizonMode===k ? 'bg-white dark:bg-slate-900 text-brand-600 dark:text-blue-400 shadow-sm' : 'text-slate-600 dark:text-slate-300'}">${lbl}</button>
+              `).join('')}
+            </div>
           </div>
         </div>
       `;
       if (UI.horizonMode === 'weekly') html += renderWeeklyHorizon();
       else if (UI.horizonMode === 'monthly') html += renderMonthlyHorizon();
       else html += renderYearlyHorizon();
+
+      html += renderRemindersPanel();
       return html;
+    }
+
+    function renderRemindersPanel() {
+      const reminders = getReminders();
+      const canEditRem = canManageReminders();
+      const notifState = (typeof Notification !== 'undefined') ? Notification.permission : 'unsupported';
+
+      return `
+        <section class="mt-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-bold text-sm sm:text-base">Pengingat Jadwal &amp; Tenggat (${reminders.length})</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Memicu notifikasi browser &amp; peringatan di aplikasi saat waktunya tiba</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              ${notifState === 'default' ? `<button type="button" onclick="requestReminderNotificationPermission()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Aktifkan Notifikasi Browser</button>` : ''}
+              ${canEditRem ? `<button type="button" onclick="openReminderModal()" class="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">+ Tambah Pengingat</button>` : ''}
+            </div>
+          </div>
+
+          ${reminders.length ? `
+            <div class="space-y-2">
+              ${reminders.map(rm => {
+                const ev = rm.event_id ? STATE.events.find(e => e.id === rm.event_id) : null;
+                const canTouch = canEditRem && (!rm.module_id || canEditModule(rm.module_id));
+                const whenText = String(rm.remind_at || '').replace('T', ' ');
+                return `
+                  <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${rm.done ? 'opacity-60' : ''}">
+                    <div class="flex items-start gap-2.5 min-w-0">
+                      <input type="checkbox" ${rm.done ? 'checked' : ''} ${canTouch ? '' : 'disabled'} onchange="toggleReminderDone('${rm.id}')" class="mt-0.5 w-4 h-4 rounded accent-brand-600 shrink-0 ${canTouch ? 'cursor-pointer' : 'opacity-50'}">
+                      <div class="min-w-0">
+                        <div class="font-bold text-sm ${rm.done ? 'line-through text-slate-400' : ''}">${esc(rm.title)}</div>
+                        <div class="flex flex-wrap items-center gap-1.5 mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          <span class="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 font-bold text-[11px]">${esc(whenText || '-')}</span>
+                          ${rm.module_id ? moduleBadge(rm.module_id) : ''}
+                          ${ev && canViewModuleInHorizon(ev.module_id) ? `<button type="button" onclick="openEventDetail('${ev.id}')" class="text-brand-600 dark:text-blue-400 font-semibold hover:underline">@${esc(ev.title)}</button>` : ''}
+                          ${rm.notes ? `<span>· ${esc(rm.notes)}</span>` : ''}
+                        </div>
+                      </div>
+                    </div>
+                    ${canTouch ? `
+                      <div class="flex gap-1.5 shrink-0">
+                        <button type="button" onclick="openReminderModal('${rm.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">Edit</button>
+                        <button type="button" onclick="deleteReminderItem('${rm.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950">Hapus</button>
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `<div class="text-center py-6 px-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-400">Belum ada pengingat terjadwal.</div>`}
+        </section>
+      `;
     }
 
     function renderWeeklyHorizon() {
       const mon = UI.weekAnchor;
       const sun = addDays(mon, 6);
       const days = Array.from({ length: 7 }, (_, i) => addDays(mon, i));
-      const weekEvents = STATE.events.filter(ev => ev.start_date <= sun && (ev.end_date || ev.start_date) >= mon);
-      const hardDls = STATE.tasks.filter(t => !t.done && t.hard_deadline && t.hard_deadline >= mon && t.hard_deadline <= sun);
+      const scopedEvents = getHorizonEvents();
+      const scopedTasks = getHorizonTasks();
+      const weekEvents = scopedEvents.filter(ev => ev.start_date <= sun && (ev.end_date || ev.start_date) >= mon);
+      const hardDls = scopedTasks.filter(t => !t.done && t.hard_deadline && t.hard_deadline >= mon && t.hard_deadline <= sun);
       const canAdd = canCreateAnything();
 
       return `
@@ -999,7 +1158,7 @@
                   `;
                 }).join('')}
               </div>
-            ` : `<div class="text-xs text-slate-400">Tidak ada acara terjadwal di pekan ini.</div>`}
+            ` : `<div class="text-xs text-slate-400">Tidak ada acara pada bidang Anda di pekan ini.</div>`}
           </div>
         </div>
 
@@ -1007,8 +1166,8 @@
           ${days.map(ymd => {
             const dObj = parseLocalYMD(ymd);
             const isT = ymd === todayYMD();
-            const dEvs = STATE.events.filter(ev => isDateInRange(ymd, ev.start_date, ev.end_date));
-            const dTasks = STATE.tasks.filter(t => t.target_date === ymd || t.hard_deadline === ymd);
+            const dEvs = scopedEvents.filter(ev => isDateInRange(ymd, ev.start_date, ev.end_date));
+            const dTasks = scopedTasks.filter(t => t.target_date === ymd || t.hard_deadline === ymd);
             return `
               <div class="bg-white dark:bg-slate-900 rounded-xl p-2.5 border ${isT ? 'border-brand-500 ring-1 ring-brand-500' : 'border-slate-200 dark:border-slate-800'} min-h-[150px] flex flex-col gap-1.5">
                 <div class="flex items-center justify-between pb-1.5 border-b border-slate-100 dark:border-slate-800 text-xs font-bold">
@@ -1036,8 +1195,10 @@
     function copyWeeklySummary() {
       const mon = UI.weekAnchor;
       const sun = addDays(mon, 6);
-      const weekEvents = STATE.events.filter(ev => ev.start_date <= sun && (ev.end_date || ev.start_date) >= mon);
-      const weekTasks = STATE.tasks.filter(t => (t.target_date >= mon && t.target_date <= sun) || (t.hard_deadline >= mon && t.hard_deadline <= sun));
+      const scopedEvents = getHorizonEvents();
+      const scopedTasks = getHorizonTasks();
+      const weekEvents = scopedEvents.filter(ev => ev.start_date <= sun && (ev.end_date || ev.start_date) >= mon);
+      const weekTasks = scopedTasks.filter(t => (t.target_date >= mon && t.target_date <= sun) || (t.hard_deadline >= mon && t.hard_deadline <= sun));
       let txt = `RINGKASAN PEKAN (${formatShortDate(mon)} - ${formatIndoDate(sun)})\n====================================\nRANGKAIAN ACARA:\n`;
       if (!weekEvents.length) txt += '- (Tidak ada acara)\n';
       weekEvents.forEach(ev => {
@@ -1063,6 +1224,8 @@
         return d;
       });
       const canAdd = canCreateAnything();
+      const scopedEvents = getHorizonEvents();
+      const scopedTasks = getHorizonTasks();
 
       return `
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-5 shadow-sm">
@@ -1081,8 +1244,8 @@
               const ymd = toLocalYMD(d);
               const other = d.getMonth() !== m;
               const isT = ymd === todayYMD();
-              const evs = STATE.events.filter(ev => isDateInRange(ymd, ev.start_date, ev.end_date));
-              const dls = STATE.tasks.filter(t => t.hard_deadline === ymd && !t.done);
+              const evs = scopedEvents.filter(ev => isDateInRange(ymd, ev.start_date, ev.end_date));
+              const dls = scopedTasks.filter(t => t.hard_deadline === ymd && !t.done);
               return `
                 <div onclick="${canAdd ? `openTaskModal(null,{target_date:'${ymd}'})` : ''}" class="min-h-[72px] sm:min-h-[96px] p-1 sm:p-1.5 rounded-xl border ${isT ? 'border-brand-500 bg-brand-50/40 dark:bg-brand-600/10' : 'border-slate-200 dark:border-slate-800'} ${other ? 'opacity-40 bg-slate-50 dark:bg-slate-800/40' : ''} flex flex-col gap-1 ${canAdd ? 'cursor-pointer hover:border-brand-400' : ''}">
                   <div class="text-[11px] font-bold ${isT ? 'text-brand-600 dark:text-blue-400' : ''}">${d.getDate()}</div>
@@ -1108,6 +1271,7 @@
 
     function renderYearlyHorizon() {
       const y = UI.yearViewYear;
+      const scopedEvents = getHorizonEvents();
       return `
         <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div class="flex items-center gap-2">
@@ -1121,7 +1285,7 @@
           ${BULAN_ID.map((bName, mIdx) => {
             const mStart = `${y}-${String(mIdx + 1).padStart(2, '0')}-01`;
             const mEnd = `${y}-${String(mIdx + 1).padStart(2, '0')}-31`;
-            const evs = STATE.events.filter(ev => ev.start_date <= mEnd && (ev.end_date || ev.start_date) >= mStart);
+            const evs = scopedEvents.filter(ev => ev.start_date <= mEnd && (ev.end_date || ev.start_date) >= mStart);
             const badgeCls = evs.length >= 3 ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300' : (evs.length ? 'bg-brand-50 text-brand-700 dark:bg-brand-600/20 dark:text-blue-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800');
             return `
               <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
@@ -1153,15 +1317,48 @@
        9. TAMPILAN 3: PROYEK & MODUL
        ========================================================================= */
     function renderProjectsView() {
-      const f = UI.projectModuleFilter;
-      const events = STATE.events.filter(ev => f === 'all' || ev.module_id === f);
-      const standaloneTasks = STATE.tasks.filter(t => !t.event_id && (f === 'all' || t.module_id === f)).sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0));
+      // Jika tidak memiliki role terdaftar, tampilkan layar terkunci khusus role
+      if (!hasAssignedRole()) {
+        return `
+          <div class="max-w-xl mx-auto my-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center shadow-sm space-y-3">
+            <div class="w-11 h-11 rounded-2xl bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 flex items-center justify-center mx-auto font-extrabold text-lg">!</div>
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight">Proyek &amp; Modul Terbatas untuk Role Tim</h1>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              Bagian ini hanya dapat dilihat oleh akun yang sudah ditambahkan ke <strong>role</strong> oleh Operator.
+              ${STATE.session ? 'Akun Anda saat ini belum terdaftar di role tim.' : 'Silakan masuk terlebih dahulu menggunakan akun yang telah didaftarkan.'}
+            </p>
+            <div class="pt-2 flex justify-center gap-2">
+              <button type="button" onclick="openAccountModal()" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">
+                ${STATE.session ? 'Cek Profil Akun' : 'Masuk Akun'}
+              </button>
+              <button type="button" onclick="setTab('today')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Ke Hari Ini</button>
+            </div>
+          </div>
+        `;
+      }
+
+      const viewableMods = getViewableModules();
+      const viewableIds = new Set(viewableMods.map(m => m.id));
+      const f = (UI.projectModuleFilter !== 'all' && !viewableIds.has(UI.projectModuleFilter))
+        ? 'all'
+        : UI.projectModuleFilter;
+
+      const events = STATE.events.filter(ev =>
+        viewableIds.has(ev.module_id) && (f === 'all' || ev.module_id === f)
+      );
+      const standaloneTasks = STATE.tasks.filter(t =>
+        !t.event_id && viewableIds.has(t.module_id) && (f === 'all' || t.module_id === f)
+      ).sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0));
 
       return `
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div>
             <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">Proyek &amp; Modul</h1>
-            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Pantau semua acara dan tugas mandiri berdasarkan bidang</p>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              ${getMyRole() === 'editor'
+                ? 'Menampilkan acara dan tugas pada bidang yang ditetapkan ke role Anda'
+                : 'Pantau semua acara dan tugas mandiri berdasarkan bidang'}
+            </p>
           </div>
           <div class="flex flex-wrap gap-2">
             ${isOperator() ? `<button type="button" onclick="setTab('manage')" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold">Kelola Modul &amp; Tim</button>` : ''}
@@ -1170,8 +1367,8 @@
         </div>
 
         <div class="flex flex-wrap gap-1.5 mb-5">
-          <button type="button" onclick="UI.projectModuleFilter='all';renderAll()" class="px-3 py-1.5 rounded-full text-xs font-bold border transition ${f==='all' ? 'bg-brand-600 text-white border-brand-600' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">Semua Bidang</button>
-          ${STATE.modules.map(m => `
+          ${viewableMods.length > 1 ? `<button type="button" onclick="UI.projectModuleFilter='all';renderAll()" class="px-3 py-1.5 rounded-full text-xs font-bold border transition ${f==='all' ? 'bg-brand-600 text-white border-brand-600' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">Semua Bidang</button>` : ''}
+          ${viewableMods.map(m => `
             <button type="button" onclick="UI.projectModuleFilter='${m.id}';renderAll()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition ${f===m.id ? 'bg-brand-600 text-white border-brand-600' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">
               <span class="w-2 h-2 rounded-full" style="background:${f===m.id ? '#fff' : m.color}"></span>
               ${esc(m.name)}
@@ -2664,6 +2861,168 @@
       });
     }
 
+    // --- Modal Tambah/Edit Pengingat ---
+    function openReminderModal(remId = null) {
+      if (!canManageReminders()) { showToast('Anda tidak memiliki izin mengelola pengingat.', 'warning'); return; }
+      const rem = remId ? getReminders().find(r => r.id === remId) : null;
+      const editableMods = getEditableModules();
+      const nowLocal = new Date();
+      nowLocal.setHours(nowLocal.getHours() + 1, 0, 0, 0);
+      const defaultDT = `${toLocalYMD(nowLocal)}T${String(nowLocal.getHours()).padStart(2, '0')}:00`;
+      const scopedEvs = getHorizonEvents();
+
+      openModal(`
+        <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <h3 class="font-extrabold text-base">${rem ? 'Edit Pengingat' : 'Tambah Pengingat'}</h3>
+          <button type="button" onclick="closeModal()" class="text-xs font-bold text-slate-400">Tutup</button>
+        </div>
+        <form onsubmit="saveReminderForm(event, '${rem ? rem.id : ''}')">
+          <div class="p-5 space-y-3 overflow-y-auto">
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Judul Pengingat *</label>
+              <input name="title" required value="${esc(rem?.title || '')}" placeholder="Misal: Follow up vendor konsumsi / Gladi resik" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Waktu Pengingat *</label>
+              <input type="datetime-local" name="remind_at" required value="${esc(rem?.remind_at || defaultDT)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm">
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-500 mb-1">Bidang / Modul</label>
+                <select name="module_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm">
+                  ${isOperator() ? '<option value="">Semua Bidang (Umum)</option>' : ''}
+                  ${editableMods.map(m => `<option value="${m.id}" ${(rem?.module_id || (!isOperator() ? editableMods[0]?.id : ''))===m.id?'selected':''}>${esc(m.name)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-500 mb-1">Tautkan ke Acara</label>
+                <select name="event_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm">
+                  <option value="">-- Tanpa Acara --</option>
+                  ${scopedEvs.map(e => `<option value="${e.id}" ${(rem?.event_id||'')===e.id?'selected':''}>${esc(e.title)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Catatan Tambahan</label>
+              <input name="notes" value="${esc(rem?.notes || '')}" placeholder="Opsional" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm">
+            </div>
+          </div>
+          <div class="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Batal</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold">Simpan Pengingat</button>
+          </div>
+        </form>
+      `);
+    }
+
+    async function persistReminders(nextList, msg = 'Pengingat diperbarui') {
+      STATE.settings.reminders = nextList;
+      saveCache();
+      if (sb) {
+        const { error } = await sb.from('app_settings').update({ reminders: nextList }).eq('id', 1);
+        if (error) {
+          showToast('Tersimpan lokal (pastikan kolom jsonb "reminders" ada di tabel app_settings Supabase jika ingin sinkron cloud)', 'warning');
+          renderAll();
+          return;
+        }
+        await fetchAllData(true);
+      } else {
+        renderAll();
+      }
+      showToast(msg, 'success');
+    }
+
+    async function saveReminderForm(e, remId) {
+      e.preventDefault();
+      if (!canManageReminders()) return;
+      const fd = new FormData(e.target);
+      const list = getReminders();
+      const data = {
+        title: String(fd.get('title') || '').trim(),
+        remind_at: String(fd.get('remind_at') || '').trim(),
+        module_id: String(fd.get('module_id') || '').trim(),
+        event_id: String(fd.get('event_id') || '').trim(),
+        notes: String(fd.get('notes') || '').trim()
+      };
+      if (remId) {
+        const idx = list.findIndex(r => r.id === remId);
+        if (idx >= 0) list[idx] = { ...list[idx], ...data };
+      } else {
+        list.push({ id: uid('rem'), ...data, done: false, notified: false });
+      }
+      closeModal();
+      await persistReminders(list, 'Pengingat disimpan');
+    }
+
+    async function toggleReminderDone(remId) {
+      const list = getReminders();
+      const item = list.find(r => r.id === remId);
+      if (!item) return;
+      item.done = !item.done;
+      await persistReminders(list, item.done ? 'Pengingat ditandai selesai' : 'Pengingat diaktifkan kembali');
+    }
+
+    async function deleteReminderItem(remId) {
+      const list = getReminders().filter(r => r.id !== remId);
+      await persistReminders(list, 'Pengingat dihapus');
+    }
+
+    function requestReminderNotificationPermission() {
+      if (typeof Notification === 'undefined') {
+        showToast('Browser ini tidak mendukung notifikasi sistem.', 'warning');
+        return;
+      }
+      Notification.requestPermission().then(perm => {
+        showToast(perm === 'granted' ? 'Notifikasi browser aktif!' : 'Izin notifikasi belum diaktifkan.', perm === 'granted' ? 'success' : 'warning');
+        renderAll();
+      }).catch(() => {});
+    }
+
+    function playReminderTone() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.46);
+      } catch (e) {}
+    }
+
+    function checkDueReminders() {
+      const list = getReminders();
+      if (!list.length) return;
+      const nowMs = Date.now();
+      let changed = false;
+      list.forEach(rm => {
+        if (rm.done || rm.notified || !rm.remind_at) return;
+        const targetMs = new Date(rm.remind_at).getTime();
+        if (!Number.isNaN(targetMs) && nowMs >= targetMs) {
+          rm.notified = true;
+          changed = true;
+          playReminderTone();
+          showToast(`Pengingat: ${rm.title}`, 'warning');
+          try {
+            if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+              new Notification('Pengingat Bodhi', { body: rm.title + (rm.notes ? ` — ${rm.notes}` : '') });
+            }
+          } catch (e) {}
+        }
+      });
+      if (changed) {
+        STATE.settings.reminders = list;
+        saveCache();
+        if (UI.tab === 'horizon') renderAll();
+      }
+    }
+
     /* =========================================================================
        15. EKSPOR JSON / CSV & PENCARIAN GLOBAL
        ========================================================================= */
@@ -2774,6 +3133,10 @@
 
       const online = await fetchAllData(false);
       if (online) setupRealtime();
+      checkDueReminders();
+      if (!window._reminderInterval) {
+        window._reminderInterval = setInterval(checkDueReminders, 20000);
+      }
     }
 
     window.addEventListener('online', () => { fetchAllData(false).catch(() => {}); });
