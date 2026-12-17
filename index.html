@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-  <title>Kendali PM Cloud — Sistem PM, Jadwal &amp; Run Sheet Lapangan</title>
+  <title>Bodhi — Sistem PM, Jadwal &amp; Run Sheet Lapangan</title>
   <!-- Font Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -42,7 +42,7 @@
           <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg>
         </div>
         <div>
-          <h1 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">Kendali PM Cloud</h1>
+          <h1 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">Bodhi</h1>
           <p class="text-xs text-slate-500 dark:text-slate-400">Ruang kerja tim privat — silakan masuk untuk melanjutkan</p>
         </div>
       </div>
@@ -59,7 +59,7 @@
           <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg>
         </div>
         <div class="min-w-0">
-          <div class="font-extrabold text-base leading-tight tracking-tight truncate">Kendali PM</div>
+          <div class="font-extrabold text-base leading-tight tracking-tight truncate">Bodhi</div>
           <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Cloud PM &amp; Run Sheet</div>
         </div>
       </div>
@@ -86,7 +86,7 @@
           <div class="w-8 h-8 rounded-lg bg-brand-600 text-white flex items-center justify-center">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg>
           </div>
-          <span class="font-extrabold text-sm tracking-tight hidden sm:inline">Kendali PM</span>
+          <span class="font-extrabold text-sm tracking-tight hidden sm:inline">Bodhi</span>
         </div>
 
         <!-- Pencarian Global -->
@@ -1876,7 +1876,7 @@
       if (!STATE.session) {
         openModal(`
           <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <h3 class="font-extrabold text-base">Akun Kendali PM Cloud</h3>
+            <h3 class="font-extrabold text-base">Akun Bodhi</h3>
             <button type="button" onclick="closeModal()" class="text-xs font-bold text-slate-400">Tutup</button>
           </div>
           <div class="p-5 overflow-y-auto">${renderAuthFormHTML()}</div>
@@ -2673,7 +2673,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `kendali-pm-cloud-${todayYMD()}.json`;
+      a.download = `bodhi-cadangan-${todayYMD()}.json`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       showToast('Cadangan JSON diunduh', 'success');
@@ -2688,7 +2688,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `kendali-pm-laporan-${todayYMD()}.csv`;
+      a.download = `bodhi-laporan-${todayYMD()}.csv`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       showToast('File CSV Excel diunduh', 'success');
